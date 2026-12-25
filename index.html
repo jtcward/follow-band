@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Follow Band</title>
+<style>body{font:18px system-ui;max-width:520px;margin:auto;padding:16px;background:#111;color:#eee}button,select,input{font:inherit;margin:4px 0;padding:10px;width:100%}#note{font-size:72px;text-align:center}meter{width:100%}</style></head><body>
+<h1>Follow Band</h1>
+<button id="on">1. Enable audio input</button>
+<label>Input <select id="dev"></select></label>
+<div id="note">--</div><meter id="lvl" max="0.3"></meter>
+<button id="tap">Tap tempo (T)</button>
+<button id="go">Start / Stop (Space)</button>
+<button id="fill">Fill (F)</button>
+<label>BPM <input id="bpm" type="number" value="100" min="50" max="200"></label>
+<label>Style <select id="feel"></select></label>
+<label>Noise gate <input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.01"></label>
+<p id="msg">Use headphones. Put a clean guitar signal into the interface.</p>
+<script>
+// Lowest strong note between low E (MIDI 40) and E4 (64), using Goertzel filters
+function detect(buf, rate){
+  const N=buf.length, w=new Float32Array(N);
+  for(let i=0;i<N;i++) w[i]=buf[i]*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));
+  const mag=[];
+  for(let m=39;m<=65;m++){
+    const c=2*Math.cos(2*Math.PI*440*Math.pow(2,(m-69)/12)/rate);let a=0,b=0;
+    for(let i=0;i<N;i++){const s=w[i]+c*a-b;b=a;a=s;}
+    mag[m]=Math.sqrt(Math.max(0,a*a+b*b-c*a*b));
+  }
+  let max=0;for(let m=40;m<=64;m++)max=Math.max(max,mag[m]);
+  for(let m=40;m<=64;m++) if(mag[m]>0.3*max&&mag[m]>=mag[m-1]&&mag[m]>=mag[m+1]) return m;
+  return null;
+}
+const $=id=>document.getElementById(id), NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let ctx,an,src,stream,noise,root=null,last=null,playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
+// One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga. Bass: R root, 5 fifth.
+const P={
+"Country train beat":{bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5..."},
+"Country two-step":{bpm:96,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R.......5......."},
+"Country waltz (3/4)":{bpm:100,k:"x...........",s:"....x...x...",h:"x...x...x...",b:"R..........."},
+"Country shuffle":{bpm:104,swing:1,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R...R...5...5..."},
+"70s soft rock":{bpm:84,k:"x......x..x.....",r:"....x.......x...",h:"xoxoxoxoxoxoxoxo",b:"R......R..5....."},
+"Classic rock":{bpm:118,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.R.R.R.R.R.R.R."},
+"Bossa nova":{bpm:120,k:"x..xx..xx..xx..x",r:"x..x..x...x..x..",h:"xoxoxoxoxoxoxoxo",b:"R......55......R"},
+"Cha-cha":{bpm:116,k:"x.......x.......",r:"....x.......x...",c:"..o...xx..o...xx",h:"x...x...x...x...",b:"R.....5.R...5..."}
+};
+for(const n in P)$('feel').add(new Option(n));
+$('feel').onchange=()=>{$('bpm').value=P[$('feel').value].bpm;step=0;};
+$('bpm').value=P[$('feel').value].bpm;
+async function open(id){
+  stream&&stream.getTracks().forEach(t=>t.stop());src&&src.disconnect();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  src=ctx.createMediaStreamSource(stream);src.connect(an);
+}
+$('on').onclick=async()=>{
+  try{
+    if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});an=ctx.createAnalyser();an.fftSize=8192;
+      noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      setInterval(listen,40);setInterval(schedule,25);}
+    await ctx.resume();await open();
+    const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+    $('dev').replaceChildren(...list.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)));
+    $('dev').value=stream.getAudioTracks()[0].getSettings().deviceId;
+    $('msg').textContent='Listening. Play a chord.';
+  }catch(e){$('msg').textContent='Could not open audio: '+e.message;}
+};
+$('dev').onchange=()=>open($('dev').value);
+function listen(){
+  const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);
+  let s=0;for(const x of b)s+=x*x;const rms=Math.sqrt(s/b.length);$('lvl').value=rms;
+  if(rms<+$('gate').value){last=null;return;}
+  const m=detect(b,ctx.sampleRate);
+  if(m!==null&&m===last){root=m;$('note').textContent=NAMES[m%12];}
+  last=m;
+}
+function env(node,t,v,len){const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);node.connect(g).connect(ctx.destination);node.start(t);node.stop(t+len);}
+function kick(t){const o=ctx.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);env(o,t,0.9,0.25);}
+function hit(t,freq,v,len){const n=ctx.createBufferSource();n.buffer=noise;const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=freq;n.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(ctx.destination);n.start(t);n.stop(t+len);}
+function bass(t,m,len,up){const o=ctx.createOscillator();o.type='sawtooth';let n=m%12+24;if(n<28)n+=12;o.frequency.value=440*Math.pow(2,(n+up-69)/12);const f=ctx.createBiquadFilter();f.frequency.value=400;o.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(ctx.destination);o.start(t);o.stop(t+len);}
+function rim(t,v){const o=ctx.createOscillator();o.type='triangle';o.frequency.value=1700;env(o,t,v,0.05);}
+function conga(t,v){const o=ctx.createOscillator();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(220,t+0.08);env(o,t,v,0.2);}
+function schedule(){
+  if(!playing)return;
+  const six=15/Math.min(200,Math.max(50,+$('bpm').value||100));
+  while(next<ctx.currentTime+0.1){
+    const p=P[$('feel').value],len=p.k.length,i=step%len;
+    if(step%len===0){filling=fillReq;fillReq=false;}
+    // swing: push the off-beat eighth to the last triplet of the beat
+    const t=next+(p.swing&&i%4===2?six*2/3:0);
+    const v=(row,loud)=>!row||row[i]==='.'?0:row[i]==='o'?loud*0.35:loud;
+    if(filling&&i>=len-4){hit(t,1000,0.25+0.1*(i-len+4),0.12);}
+    else{
+      if(v(p.k,1))kick(t);
+      if(v(p.s,1))hit(t,1500,v(p.s,0.5),0.15);
+      if(v(p.r,1))rim(t,v(p.r,0.35));
+      if(v(p.c,1))conga(t,v(p.c,0.5));
+      if(v(p.h,1))hit(t,8000,v(p.h,0.2),0.05);
+    }
+    const note=p.b[i];
+    if(root!==null&&note!=='.'){let d=1;while(d<len-i&&p.b[i+d]==='.')d++;bass(t,root,six*d*0.9,note==='5'?7:0);}
+    next+=six;step++;
+  }
+}
+function toggle(){if(!ctx){$('msg').textContent='Press Enable audio input first.';return;}playing=!playing;if(playing){step=0;next=ctx.currentTime+0.05;}}
+function tap(){const n=performance.now();if(taps.length&&n-taps[taps.length-1]>1500)taps=[];taps.push(n);taps=taps.slice(-4);if(taps.length>1)$('bpm').value=Math.round(60000*(taps.length-1)/(n-taps[0]));}
+$('go').onclick=toggle;$('tap').onclick=tap;$('fill').onclick=()=>fillReq=true;
+addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;});
+document.querySelectorAll('button').forEach(b=>b.addEventListener('mouseup',()=>b.blur()));
+</script></body></html>
