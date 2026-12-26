@@ -27,6 +27,10 @@ input[type=file]{width:100%;color:#fff}
 <label>BPM <input id="bpm" type="number" value="100" min="50" max="200"></label>
 <label>Style <select id="feel"></select></label>
 <label>Song key <select id="key"><option value="-1">Any</option></select></label>
+<label>Answering instrument <select id="lead"><option value="">None</option><option value="piano">Piano</option><option value="steel">Pedal steel</option><option value="fiddle">Fiddle</option></select></label>
+<label>It plays <select id="when"><option value="pause">When I stop strumming</option><option value="always">Every other bar</option></select></label>
+<label><input type="checkbox" id="pad"> Strings pad</label>
+<label>Extra instrument volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.5"></label>
 <label>Noise gate <input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.01"></label>
 <div class="stomps"><div><button id="tap" aria-label="Tap tempo"></button>TAP (T)</div><div><button id="go" aria-label="Start or stop"></button>START (Space)</div><div><button id="fill" aria-label="Fill"></button>FILL (F)</div></div>
 <details><summary>Load your own WAV sounds</summary>
@@ -73,8 +77,8 @@ function chord(buf,rate,key){
   return best;
 }
 const $=id=>document.getElementById(id), NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-let ctx,an,src,stream,noise,root=null,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
-// One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga. Bass: R root, 5 fifth.
+let ctx,an,src,stream,noise,root=null,type='',strum=0,quiet=0,bar=0,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
+// One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga, w cowbell. Bass: R root, 5 fifth.
 const P={
 "Country train beat":{bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5..."},
 "Country two-step":{bpm:96,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R.......5......."},
@@ -83,6 +87,12 @@ const P={
 "70s soft rock":{bpm:84,k:"x......x..x.....",r:"....x.......x...",h:"xoxoxoxoxoxoxoxo",b:"R......R..5....."},
 "Classic rock":{bpm:118,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.R.R.R.R.R.R.R."},
 "Bossa nova":{bpm:120,k:"x..xx..xx..xx..x",r:"x..x..x...x..x..",h:"xoxoxoxoxoxoxoxo",b:"R......55......R"},
+"Latin rock, laid back (Suavecito feel)":{bpm:100,k:"x.....x.x.....x.",r:"..x...x...x..x..",c:"..o...xx..o...xx",h:"xoxoxoxoxoxoxoxo",b:"R.....5.R..5..5."},
+"Latin rock, driving (Black Magic Woman feel)":{bpm:122,k:"x.....x.x.....x.",r:"....x.......x...",c:"o.o...xxo.o...xx",w:"x...o...x...o...",h:"xoxoxoxoxoxoxoxo",b:"R.....R.5...5..."},
+"Samba rock":{bpm:100,k:"x..xx..xx..xx..x",r:"x.x..x.x.x..x.x.",c:"..o...x...o...xx",h:"xooxxooxxooxxoox",b:"R...5...R...5..."},
+"Motown":{bpm:112,k:"x.......x.x.....",s:"x...x...x...x...",h:"x.o.x.o.x.o.x.o.",b:"R.....R.5...R.5."},
+"70s funk":{bpm:100,k:"x.x.......xx....",s:"....x..o.o..x..o",h:"xoxoxoxoxoxoxoxo",b:"R..R..R...5..R.."},
+"Slow rock ballad":{bpm:70,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.......R.5....."},
 "Cha-cha":{bpm:116,k:"x.......x.......",r:"....x.......x...",c:"..o...xx..o...xx",h:"x...x...x...x...",b:"R.....5.R...5..."}
 };
 const NAMESK=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];NAMESK.forEach((n,i)=>$('key').add(new Option(n+' major',i)));
@@ -127,12 +137,15 @@ $('dev').onchange=()=>open($('dev').value);
 function listen(){
   const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);
   let s=0;for(const x of b)s+=x*x;const rms=Math.sqrt(s/b.length);$('lvl').value=rms;
+  let r=0;for(let i=b.length-2048;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/2048);
+  if(r>+$('gate').value&&r>quiet*1.35)strum=ctx.currentTime; // sudden rise in level = a new strum
+  quiet=r;
   if(rms<+$('gate').value){heard=[];return;}
   const c=chord(b,ctx.sampleRate,+$('key').value);
   if(!c)return;
   // vote over the last 5 readings so one bad frame doesn't move the bass
   const name=NAMES[c.root]+c.type;heard.push(name);if(heard.length>5)heard.shift();
-  if(heard.filter(x=>x===name).length>=3){root=40+(c.root+8)%12;$('note').textContent=name;}
+  if(heard.filter(x=>x===name).length>=3){root=40+(c.root+8)%12;type=c.type;$('note').textContent=name;}
 }
 function env(node,t,v,len){const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);node.connect(g).connect(ctx.destination);node.start(t);node.stop(t+len);}
 function kick(t){if(play('kick',t,1))return;const o=ctx.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);env(o,t,0.9,0.25);}
@@ -140,6 +153,35 @@ function hit(t,freq,v,len){const n=ctx.createBufferSource();n.buffer=noise;const
 function bass(t,m,len,up){const o=ctx.createOscillator();o.type='sawtooth';let n=m%12+24;if(n<28)n+=12;if(play('bass',t,0.9,Math.pow(2,(n+up-+$('bassNote').value)/12),len))return;o.frequency.value=440*Math.pow(2,(n+up-69)/12);const f=ctx.createBiquadFilter();f.frequency.value=400;o.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(ctx.destination);o.start(t);o.stop(t+len);}
 function rim(t,v){if(play('rim',t,v*2))return;const o=ctx.createOscillator();o.type='triangle';o.frequency.value=1700;env(o,t,v,0.05);}
 function conga(t,v){if(play('conga',t,v*1.6))return;const o=ctx.createOscillator();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(220,t+0.08);env(o,t,v,0.2);}
+// Extra instruments, synthesized
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function voice(kind,t,m,len,v){
+  const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+  o.type=kind==='piano'?'triangle':'sawtooth';
+  f.frequency.value={piano:3500,steel:1800,fiddle:2800,strings:1400}[kind];
+  o.frequency.setValueAtTime(hz(m),t);
+  if(kind==='steel'){o.frequency.setValueAtTime(hz(m-2),t);o.frequency.exponentialRampToValueAtTime(hz(m),t+Math.min(0.18,len*0.6));}
+  if(kind==='steel'||kind==='fiddle'){const l=ctx.createOscillator(),d=ctx.createGain();l.frequency.value=5.5;d.gain.value=hz(m)*0.008;l.connect(d).connect(o.frequency);l.start(t);l.stop(t+len+0.2);}
+  const attack={piano:0.005,steel:0.08,fiddle:0.06,strings:0.4}[kind];
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+attack);
+  if(kind==='piano')g.gain.exponentialRampToValueAtTime(0.001,t+len+0.15);
+  else{g.gain.setTargetAtTime(0,t+Math.max(attack,len*0.85),0.06);}
+  o.connect(f).connect(g).connect(ctx.destination);o.start(t);o.stop(t+len+0.4);
+}
+// short answer phrases: positions in the chord (0 root, 1 third, 2 fifth, 3 octave)
+const LICKS=[[0,1,2,3],[3,2,1,0],[2,1,2,3],[1,2,3,2]];
+function extras(t,i,len,six){
+  if(root===null)return;
+  const vol=+$('vol').value,third=type==='m'?3:4,base=60+root%12;
+  if(i===0){bar++;if($('pad').checked)for(const n of [0,third,7,type==='7'?10:12])voice('strings',t,base+n,six*len,vol*0.07);}
+  // answer in the second half of every other bar
+  const kind=$('lead').value,half=len/2;
+  if(!kind||bar%2||i!==Math.floor(half))return;
+  if($('when').value==='pause'&&ctx.currentTime-strum<six*5)return;
+  const tones=[0,third,7,12],lick=LICKS[(bar/2)%LICKS.length],gap=Math.floor((len-i)/4)*six||six;
+  lick.forEach((n,k)=>voice(kind,t+k*gap,base+tones[n],k===3?gap*2:gap,vol*(kind==='piano'?0.4:0.2)));
+}
+function cowbell(t,v){for(const fr of [560,845]){const o=ctx.createOscillator();o.type='square';o.frequency.value=fr;env(o,t,v*0.4,0.12);}}
 function schedule(){
   if(!playing)return;
   const six=15/Math.min(200,Math.max(50,+$('bpm').value||100));
@@ -155,8 +197,10 @@ function schedule(){
       if(v(p.s,1)&&!play('snare',t,v(p.s,1)))hit(t,1500,v(p.s,0.5),0.15);
       if(v(p.r,1))rim(t,v(p.r,0.35));
       if(v(p.c,1))conga(t,v(p.c,0.5));
+      if(v(p.w,1))cowbell(t,v(p.w,0.35));
       if(v(p.h,1)&&!play('hat',t,v(p.h,0.6)))hit(t,8000,v(p.h,0.2),0.05);
     }
+    extras(t,i,len,six);
     const note=p.b[i];
     if(root!==null&&note!=='.'){let d=1;while(d<len-i&&p.b[i+d]==='.')d++;bass(t,root,six*d*0.9,note==='5'?7:0);}
     next+=six;step++;
