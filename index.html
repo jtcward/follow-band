@@ -1,33 +1,79 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Follow Band</title>
-<style>body{font:18px system-ui;max-width:520px;margin:auto;padding:16px;background:#111;color:#eee}button,select,input{font:inherit;margin:4px 0;padding:10px;width:100%}#note{font-size:72px;text-align:center}meter{width:100%}</style></head><body>
-<h1>Follow Band</h1>
+<style>
+body{font:16px system-ui;margin:0;padding:16px;background:#141414;color:#fff;text-shadow:0 1px 2px #000}
+.pedal{position:relative;max-width:460px;margin:auto;padding:22px;border-radius:26px;border:2px solid #e8737a;
+background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.28) 45%,transparent 60%),repeating-linear-gradient(90deg,rgba(255,255,255,.09) 0 1px,rgba(0,0,0,.10) 1px 2px,transparent 2px 4px),linear-gradient(160deg,#d8202c,#8f0912 55%,#c41622);
+box-shadow:0 18px 40px #000,inset 0 2px 3px #ffb0b4,inset 0 -5px 10px #4a0006}
+h1{text-align:center;font:italic 900 32px Georgia,serif;margin:4px 0 14px;letter-spacing:2px}
+label{display:block;margin:8px 0}
+button,select,input[type=number],input::file-selector-button{font:600 15px system-ui;color:#222;border:1px solid #777;border-radius:8px;padding:9px;cursor:pointer;
+background:linear-gradient(#fff,#c9ccd1 45%,#9a9ea5 55%,#e4e6e9);box-shadow:0 3px 5px rgba(0,0,0,.5),inset 0 1px 0 #fff}
+button,select,input[type=number]{width:100%;box-sizing:border-box}
+button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
+input[type=range]{width:100%;accent-color:#d5d8dc}meter{width:100%}
+#note{font:700 56px ui-monospace,monospace;text-align:center;background:#120203;color:#ff5a5f;border:4px solid #b9bcc2;border-radius:10px;margin:8px 0;text-shadow:0 0 10px #f33}
+#led{width:14px;height:14px;border-radius:50%;background:#400;margin:0 auto 8px;border:2px solid #bbb}
+#led.on{background:#6f6;box-shadow:0 0 12px 4px #3f3}
+.stomps{display:flex;justify-content:space-around;margin:18px 0 6px}
+.stomps div{text-align:center;font-weight:700}
+.stomps button{display:block;width:76px;height:76px;border-radius:50%;margin:0 auto 6px;border:6px solid #8b8f96;background:radial-gradient(circle at 35% 30%,#fff,#c5c8cd 40%,#72767d)}
+details{margin-top:14px;background:rgba(0,0,0,.3);border-radius:10px;padding:10px}
+input[type=file]{width:100%;color:#fff}
+</style></head><body><div class="pedal">
+<div id="led"></div><h1>FOLLOW BAND</h1>
 <button id="on">1. Enable audio input</button>
 <label>Input <select id="dev"></select></label>
 <div id="note">--</div><meter id="lvl" max="0.3"></meter>
-<button id="tap">Tap tempo (T)</button>
-<button id="go">Start / Stop (Space)</button>
-<button id="fill">Fill (F)</button>
 <label>BPM <input id="bpm" type="number" value="100" min="50" max="200"></label>
 <label>Style <select id="feel"></select></label>
+<label>Song key <select id="key"><option value="-1">Any</option></select></label>
 <label>Noise gate <input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.01"></label>
+<div class="stomps"><div><button id="tap" aria-label="Tap tempo"></button>TAP (T)</div><div><button id="go" aria-label="Start or stop"></button>START (Space)</div><div><button id="fill" aria-label="Fill"></button>FILL (F)</div></div>
+<details><summary>Load your own WAV sounds</summary>
+<label>Kick<input type="file" accept="audio/*,.wav" id="f_kick"></label>
+<label>Snare<input type="file" accept="audio/*,.wav" id="f_snare"></label>
+<label>Hi-hat / shaker<input type="file" accept="audio/*,.wav" id="f_hat"></label>
+<label>Rim / clave<input type="file" accept="audio/*,.wav" id="f_rim"></label>
+<label>Conga<input type="file" accept="audio/*,.wav" id="f_conga"></label>
+<label>Bass note<input type="file" accept="audio/*,.wav" id="f_bass"></label>
+<label>Note in your bass file<select id="bassNote"></select></label>
+<button id="clear">Back to built-in sounds</button></details>
 <p id="msg">Use headphones. Put a clean guitar signal into the interface.</p>
+</div>
 <script>
-// Lowest strong note between low E (MIDI 40) and E4 (64), using Goertzel filters
-function detect(buf, rate){
-  const N=buf.length, w=new Float32Array(N);
+// Whole-chord detection: energy per note name, compared with major, minor and 7th shapes.
+// key is -1 (any) or 0-11 for a major key. Returns {root,type} or null to keep the last chord.
+function chord(buf,rate,key){
+  const N=buf.length,w=new Float32Array(N);
   for(let i=0;i<N;i++) w[i]=buf[i]*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));
   const mag=[];
-  for(let m=39;m<=65;m++){
+  for(let m=39;m<=77;m++){
     const c=2*Math.cos(2*Math.PI*440*Math.pow(2,(m-69)/12)/rate);let a=0,b=0;
     for(let i=0;i<N;i++){const s=w[i]+c*a-b;b=a;a=s;}
     mag[m]=Math.sqrt(Math.max(0,a*a+b*b-c*a*b));
   }
-  let max=0;for(let m=40;m<=64;m++)max=Math.max(max,mag[m]);
-  for(let m=40;m<=64;m++) if(mag[m]>0.3*max&&mag[m]>=mag[m-1]&&mag[m]>=mag[m+1]) return m;
-  return null;
+  const max=Math.max(...mag.slice(40,77));
+  const chroma=new Array(12).fill(0);let low=null;
+  for(let m=40;m<=76;m++){
+    if(mag[m]<0.15*max||mag[m]<mag[m-1]||mag[m]<mag[m+1])continue;
+    chroma[m%12]+=Math.sqrt(mag[m]/max);
+    if(low===null&&mag[m]>0.3*max)low=m%12;
+  }
+  if(chroma.filter(x=>x>0.45).length<3)return null; // single notes and fills don't change the chord
+  const len=Math.hypot(...chroma);
+  // chords allowed in a major key: I ii iii IV V vi, plus II, III, bVII and dominant 7ths common in country and rock
+  const inKey={0:['','7'],2:['m','','7'],4:['m','','7'],5:['','7'],7:['','7'],9:['m'],10:['']};
+  let best=null,top=0;
+  for(let r=0;r<12;r++)for(const [type,iv] of [['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]]]){
+    if(key>=0&&!(inKey[(r-key+12)%12]||[]).includes(type))continue;
+    let score=iv.reduce((s,i)=>s+chroma[(r+i)%12],0)/(len*Math.sqrt(iv.length));
+    if(r===low)score+=0.08;
+    if(score>top){top=score;best={root:r,type};}
+  }
+  return best;
 }
 const $=id=>document.getElementById(id), NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-let ctx,an,src,stream,noise,root=null,last=null,playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
+let ctx,an,src,stream,noise,root=null,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
 // One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga. Bass: R root, 5 fifth.
 const P={
 "Country train beat":{bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5..."},
@@ -39,9 +85,27 @@ const P={
 "Bossa nova":{bpm:120,k:"x..xx..xx..xx..x",r:"x..x..x...x..x..",h:"xoxoxoxoxoxoxoxo",b:"R......55......R"},
 "Cha-cha":{bpm:116,k:"x.......x.......",r:"....x.......x...",c:"..o...xx..o...xx",h:"x...x...x...x...",b:"R.....5.R...5..."}
 };
+const NAMESK=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];NAMESK.forEach((n,i)=>$('key').add(new Option(n+' major',i)));
 for(const n in P)$('feel').add(new Option(n));
 $('feel').onchange=()=>{$('bpm').value=P[$('feel').value].bpm;step=0;};
 $('bpm').value=P[$('feel').value].bpm;
+const samples={};
+for(let m=28;m<=55;m++)$('bassNote').add(new Option(NAMES[m%12]+(Math.floor(m/12)-1),m));
+$('bassNote').value=33;
+['kick','snare','hat','rim','conga','bass'].forEach(k=>$('f_'+k).onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  if(!ctx){$('msg').textContent='Press Enable audio input first, then choose the file again.';e.target.value='';return;}
+  try{samples[k]=await ctx.decodeAudioData(await file.arrayBuffer());$('msg').textContent='Loaded '+file.name;}
+  catch(err){$('msg').textContent='Could not read '+file.name;}
+});
+$('clear').onclick=()=>{for(const k in samples)delete samples[k];document.querySelectorAll('input[type=file]').forEach(i=>i.value='');};
+// plays a loaded file; returns false so the synth sound is used when there is none
+function play(k,t,v,rate,len){
+  if(!samples[k])return false;
+  const n=ctx.createBufferSource(),g=ctx.createGain();n.buffer=samples[k];n.playbackRate.value=rate||1;
+  g.gain.setValueAtTime(v,t);if(len)g.gain.setTargetAtTime(0,t+len,0.03);
+  n.connect(g).connect(ctx.destination);n.start(t);if(len)n.stop(t+len+0.2);return true;
+}
 async function open(id){
   stream&&stream.getTracks().forEach(t=>t.stop());src&&src.disconnect();
   stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -63,17 +127,19 @@ $('dev').onchange=()=>open($('dev').value);
 function listen(){
   const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);
   let s=0;for(const x of b)s+=x*x;const rms=Math.sqrt(s/b.length);$('lvl').value=rms;
-  if(rms<+$('gate').value){last=null;return;}
-  const m=detect(b,ctx.sampleRate);
-  if(m!==null&&m===last){root=m;$('note').textContent=NAMES[m%12];}
-  last=m;
+  if(rms<+$('gate').value){heard=[];return;}
+  const c=chord(b,ctx.sampleRate,+$('key').value);
+  if(!c)return;
+  // vote over the last 5 readings so one bad frame doesn't move the bass
+  const name=NAMES[c.root]+c.type;heard.push(name);if(heard.length>5)heard.shift();
+  if(heard.filter(x=>x===name).length>=3){root=40+(c.root+8)%12;$('note').textContent=name;}
 }
 function env(node,t,v,len){const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);node.connect(g).connect(ctx.destination);node.start(t);node.stop(t+len);}
-function kick(t){const o=ctx.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);env(o,t,0.9,0.25);}
+function kick(t){if(play('kick',t,1))return;const o=ctx.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);env(o,t,0.9,0.25);}
 function hit(t,freq,v,len){const n=ctx.createBufferSource();n.buffer=noise;const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=freq;n.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(ctx.destination);n.start(t);n.stop(t+len);}
-function bass(t,m,len,up){const o=ctx.createOscillator();o.type='sawtooth';let n=m%12+24;if(n<28)n+=12;o.frequency.value=440*Math.pow(2,(n+up-69)/12);const f=ctx.createBiquadFilter();f.frequency.value=400;o.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(ctx.destination);o.start(t);o.stop(t+len);}
-function rim(t,v){const o=ctx.createOscillator();o.type='triangle';o.frequency.value=1700;env(o,t,v,0.05);}
-function conga(t,v){const o=ctx.createOscillator();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(220,t+0.08);env(o,t,v,0.2);}
+function bass(t,m,len,up){const o=ctx.createOscillator();o.type='sawtooth';let n=m%12+24;if(n<28)n+=12;if(play('bass',t,0.9,Math.pow(2,(n+up-+$('bassNote').value)/12),len))return;o.frequency.value=440*Math.pow(2,(n+up-69)/12);const f=ctx.createBiquadFilter();f.frequency.value=400;o.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(ctx.destination);o.start(t);o.stop(t+len);}
+function rim(t,v){if(play('rim',t,v*2))return;const o=ctx.createOscillator();o.type='triangle';o.frequency.value=1700;env(o,t,v,0.05);}
+function conga(t,v){if(play('conga',t,v*1.6))return;const o=ctx.createOscillator();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(220,t+0.08);env(o,t,v,0.2);}
 function schedule(){
   if(!playing)return;
   const six=15/Math.min(200,Math.max(50,+$('bpm').value||100));
@@ -83,20 +149,20 @@ function schedule(){
     // swing: push the off-beat eighth to the last triplet of the beat
     const t=next+(p.swing&&i%4===2?six*2/3:0);
     const v=(row,loud)=>!row||row[i]==='.'?0:row[i]==='o'?loud*0.35:loud;
-    if(filling&&i>=len-4){hit(t,1000,0.25+0.1*(i-len+4),0.12);}
+    if(filling&&i>=len-4){const loud=0.25+0.1*(i-len+4);if(!play('snare',t,loud*2))hit(t,1000,loud,0.12);}
     else{
       if(v(p.k,1))kick(t);
-      if(v(p.s,1))hit(t,1500,v(p.s,0.5),0.15);
+      if(v(p.s,1)&&!play('snare',t,v(p.s,1)))hit(t,1500,v(p.s,0.5),0.15);
       if(v(p.r,1))rim(t,v(p.r,0.35));
       if(v(p.c,1))conga(t,v(p.c,0.5));
-      if(v(p.h,1))hit(t,8000,v(p.h,0.2),0.05);
+      if(v(p.h,1)&&!play('hat',t,v(p.h,0.6)))hit(t,8000,v(p.h,0.2),0.05);
     }
     const note=p.b[i];
     if(root!==null&&note!=='.'){let d=1;while(d<len-i&&p.b[i+d]==='.')d++;bass(t,root,six*d*0.9,note==='5'?7:0);}
     next+=six;step++;
   }
 }
-function toggle(){if(!ctx){$('msg').textContent='Press Enable audio input first.';return;}playing=!playing;if(playing){step=0;next=ctx.currentTime+0.05;}}
+function toggle(){if(!ctx){$('msg').textContent='Press Enable audio input first.';return;}playing=!playing;$('led').classList.toggle('on',playing);if(playing){step=0;next=ctx.currentTime+0.05;}}
 function tap(){const n=performance.now();if(taps.length&&n-taps[taps.length-1]>1500)taps=[];taps.push(n);taps=taps.slice(-4);if(taps.length>1)$('bpm').value=Math.round(60000*(taps.length-1)/(n-taps[0]));}
 $('go').onclick=toggle;$('tap').onclick=tap;$('fill').onclick=()=>fillReq=true;
 addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;});
