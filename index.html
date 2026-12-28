@@ -117,6 +117,8 @@ const $=id=>document.getElementById(id), NAMES=['C','C#','D','D#','E','F','F#','
 let ctx,an,an2,seen=0,src,stream,noise,root=null,type='',strum=0,quiet=0,bar=0,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
 // One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga, w cowbell. Bass: R 3 5 6 7 8.
 const P={
+"Southern rock lope (Can't You See feel)":{kit:"soft",bpm:82,swing:0.3,k:"x......x..x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R......5R.....6."},
+"Outlaw thump (Waylon feel)":{kit:"country",bpm:96,k:"x...x...x...x...",s:"....x.......x...",h:"o.x.o.x.o.x.o.x.",b:"R...5...R...5..."},
 "Country train beat":{kit:"country",bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5.6."},
 "Country two-step":{kit:"country",bpm:96,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R.......5......."},
 "Country waltz (3/4)":{kit:"country",bpm:100,k:"x...........",s:"....x...x...",h:"x...x...x...",b:"R.......5..."},
@@ -151,9 +153,10 @@ function SLOTS_UI(){
 $('f_all').onchange=e=>loadMany([...e.target.files]);
 $('clear').onclick=async()=>{for(const k in samples)delete samples[k];kit={};document.querySelectorAll('input[type=file]').forEach(i=>i.value='');try{await db('readwrite',s=>s.clear());}catch(e){}report();};
 // plays a loaded file; returns false so the synth sound is used when there is none
+const vary=a=>1+(Math.random()*2-1)*a;
 function play(k,t,v,rate,len){
   const mine=samples[k]||kit[P[$('feel').value].kit+'_'+k],buf=mine||drum[k];if(!buf)return false;
-  const n=ctx.createBufferSource(),g=ctx.createGain();n.buffer=buf;n.playbackRate.value=rate||(k==='conga'&&!mine?1.6:1);
+  const n=ctx.createBufferSource(),g=ctx.createGain();n.buffer=buf;n.playbackRate.value=(rate||(k==='conga'&&!mine?1.6:1))*vary(0.012);v*=vary(0.14);
   g.gain.setValueAtTime(v,t);if(len)g.gain.setTargetAtTime(0,t+len,0.03);
   n.connect(g).connect(bus.drums);n.start(t);if(len)n.stop(t+len+0.2);return true;
 }
@@ -165,6 +168,10 @@ function mixer(){
   const lim=ctx.createDynamicsCompressor();lim.threshold.value=-8;lim.ratio.value=8;lim.connect(ctx.destination);
   for(const k in LEVELS){bus[k]=ctx.createGain();bus[k].connect(lim);}
   setLevels();setInterval(setLevels,100);
+  const room=ctx.createConvolver(),n=Math.floor(ctx.sampleRate*0.6),ir=ctx.createBuffer(2,n,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.5);}
+  room.buffer=ir;const dull=ctx.createBiquadFilter();dull.frequency.value=4500;room.connect(dull).connect(lim);
+  for(const [k,amount] of [['drums',0.22],['bass',0.05]]){const send=ctx.createGain();send.gain.value=amount;bus[k].connect(send).connect(room);}
 }
 const FONT='https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/',KIT='https://tonejs.github.io/audio/drum-samples/acoustic-kit/';
 const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
@@ -278,7 +285,8 @@ function hit(t,freq,v,len){const n=ctx.createBufferSource();n.buffer=noise;const
 let lastBass=null;
 function bass(t,m,len,up){
   if(lastBass){lastBass.gain.setTargetAtTime(0,t,0.015);}
-  const out=ctx.createGain();out.connect(bus.bass);lastBass=out;const o=ctx.createOscillator();o.type='sawtooth';let n=m%12+24;if(n<28)n+=12;if(sample('bass',t,n+up,len,1.4,out))return;o.frequency.value=440*Math.pow(2,(n+up-69)/12);const f=ctx.createBiquadFilter();f.frequency.value=400;o.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(out);o.start(t);o.stop(t+len);}
+  const out=ctx.createBiquadFilter();out.frequency.value=900;
+  const lvl=ctx.createGain();lvl.gain.value=vary(0.08);out.connect(lvl).connect(bus.bass);lastBass=lvl;const o=ctx.createOscillator();o.type='sawtooth';let n=m%12+24;if(n<28)n+=12;if(sample('bass',t,n+up,len,1.4,out))return;o.frequency.value=440*Math.pow(2,(n+up-69)/12);const f=ctx.createBiquadFilter();f.frequency.value=400;o.connect(f);const g=ctx.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);f.connect(g).connect(out);o.start(t);o.stop(t+len);}
 function rim(t,v){if(play('rim',t,v*2))return;const o=ctx.createOscillator();o.type='triangle';o.frequency.value=1700;env(o,t,v,0.05);}
 function conga(t,v){if(play('conga',t,v*1.6))return;const o=ctx.createOscillator();o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(220,t+0.08);env(o,t,v,0.2);}
 // Extra instruments, synthesized
@@ -319,16 +327,17 @@ function schedule(){
     const p=P[$('feel').value],len=p.k.length,i=step%len;
     if(step%len===0){filling=fillReq;fillReq=false;}
     // swing: push the off-beat eighth to the last triplet of the beat
-    const t=next+(p.swing&&i%4===2?six*2/3:0);
+    const t=next+(p.swing&&i%4===2?six*2/3*p.swing:0);
     const v=(row,loud)=>!row||row[i]==='.'?0:row[i]==='o'?loud*0.35:loud;
     if(filling&&i>=len-4){const loud=0.25+0.1*(i-len+4);if(!play('snare',t,loud*2))hit(t,1000,loud,0.12);}
     else{
-      if(v(p.k,1))kick(t);
-      if(v(p.s,1)&&!play('snare',t,v(p.s,1)))hit(t,1500,v(p.s,0.5),0.15);
+      const j=()=>t+Math.random()*0.006;
+      if(v(p.k,1))kick(j());
+      if(v(p.s,1)){const back=j()+0.008;if(!play('snare',back,v(p.s,1)))hit(back,1500,v(p.s,0.5),0.15);}
       if(v(p.r,1))rim(t,v(p.r,0.35));
       if(v(p.c,1))conga(t,v(p.c,0.5));
       if(v(p.w,1))cowbell(t,v(p.w,0.35));
-      if(v(p.h,1)&&!play('hat',t,v(p.h,0.6)))hit(t,8000,v(p.h,0.2),0.05);
+      if(v(p.h,1)){const soft=i%4===0?1:0.65,at=j();if(!play('hat',at,v(p.h,0.5)*soft))hit(at,8000,v(p.h,0.2)*soft,0.05);}
     }
     extras(t,i,len,six);
     const note=p.b[i];
