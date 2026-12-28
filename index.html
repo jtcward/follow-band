@@ -58,6 +58,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <div class="stomps"><div><button id="tap" aria-label="Tap tempo"></button>TAP</div><div><button id="go" aria-label="Start or stop"></button>START</div><div><button id="fill" aria-label="Fill"></button>FILL</div></div>
 </div>
 <div id="sheet" hidden><button id="close">Done</button>
+<label><b>Load kit file</b> (follow-band-kit.json)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you tap Enable.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
 <p>Load one clean, single note per instrument and set which note it is. Built-in recordings: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit.</p>
@@ -116,20 +117,20 @@ const $=id=>document.getElementById(id), NAMES=['C','C#','D','D#','E','F','F#','
 let ctx,an,an2,seen=0,src,stream,noise,root=null,type='',strum=0,quiet=0,bar=0,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
 // One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga, w cowbell. Bass: R 3 5 6 7 8.
 const P={
-"Country train beat":{bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5.6."},
-"Country two-step":{bpm:96,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R.......5......."},
-"Country waltz (3/4)":{bpm:100,k:"x...........",s:"....x...x...",h:"x...x...x...",b:"R.......5..."},
-"Country shuffle":{bpm:104,swing:1,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R...3...5...6..."},
-"70s soft rock":{bpm:84,k:"x......x..x.....",r:"....x.......x...",h:"xoxoxoxoxoxoxoxo",b:"R.....R.5.....3."},
-"Classic rock":{bpm:118,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.R.R.R.R.R.5.6."},
-"Bossa nova":{bpm:120,k:"x..xx..xx..xx..x",r:"x..x..x...x..x..",h:"xoxoxoxoxoxoxoxo",b:"R.....55R.....55"},
-"Latin rock, laid back (Suavecito feel)":{bpm:100,k:"x.....x.x.....x.",r:"..x...x...x..x..",c:"..o...xx..o...xx",h:"xoxoxoxoxoxoxoxo",b:"R.....5.8.....5."},
-"Latin rock, driving (Black Magic Woman feel)":{bpm:122,k:"x.....x.x.....x.",r:"....x.......x...",c:"o.o...xxo.o...xx",w:"x...o...x...o...",h:"xoxoxoxoxoxoxoxo",b:"R.....5.8...5..."},
-"Samba rock":{bpm:100,k:"x..xx..xx..xx..x",r:"x.x..x.x.x..x.x.",c:"..o...x...o...xx",h:"xooxxooxxooxxoox",b:"R..R5...R..R5..."},
-"Motown":{bpm:112,k:"x.......x.x.....",s:"x...x...x...x...",h:"x.o.x.o.x.o.x.o.",b:"R.....35..6.8.5."},
-"70s funk":{bpm:100,k:"x.x.......xx....",s:"....x..o.o..x..o",h:"xoxoxoxoxoxoxoxo",b:"R..8..R...7.8..."},
-"Slow rock ballad":{bpm:70,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.......5.....3."},
-"Cha-cha":{bpm:116,k:"x.......x.......",r:"....x.......x...",c:"..o...xx..o...xx",h:"x...x...x...x...",b:"R.....5.R...5.8."}
+"Country train beat":{kit:"country",bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5.6."},
+"Country two-step":{kit:"country",bpm:96,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R.......5......."},
+"Country waltz (3/4)":{kit:"country",bpm:100,k:"x...........",s:"....x...x...",h:"x...x...x...",b:"R.......5..."},
+"Country shuffle":{kit:"country",bpm:104,swing:1,k:"x.......x.......",s:"....x.......x...",h:"x.x.x.x.x.x.x.x.",b:"R...3...5...6..."},
+"70s soft rock":{kit:"soft",bpm:84,k:"x......x..x.....",r:"....x.......x...",h:"xoxoxoxoxoxoxoxo",b:"R.....R.5.....3."},
+"Classic rock":{kit:"rock",bpm:118,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.R.R.R.R.R.5.6."},
+"Bossa nova":{kit:"latin",bpm:120,k:"x..xx..xx..xx..x",r:"x..x..x...x..x..",h:"xoxoxoxoxoxoxoxo",b:"R.....55R.....55"},
+"Latin rock, laid back (Suavecito feel)":{kit:"latin",bpm:100,k:"x.....x.x.....x.",r:"..x...x...x..x..",c:"..o...xx..o...xx",h:"xoxoxoxoxoxoxoxo",b:"R.....5.8.....5."},
+"Latin rock, driving (Black Magic Woman feel)":{kit:"latin",bpm:122,k:"x.....x.x.....x.",r:"....x.......x...",c:"o.o...xxo.o...xx",w:"x...o...x...o...",h:"xoxoxoxoxoxoxoxo",b:"R.....5.8...5..."},
+"Samba rock":{kit:"latin",bpm:100,k:"x..xx..xx..xx..x",r:"x.x..x.x.x..x.x.",c:"..o...x...o...xx",h:"xooxxooxxooxxoox",b:"R..R5...R..R5..."},
+"Motown":{kit:"motown",bpm:112,k:"x.......x.x.....",s:"x...x...x...x...",h:"x.o.x.o.x.o.x.o.",b:"R.....35..6.8.5."},
+"70s funk":{kit:"rock",bpm:100,k:"x.x.......xx....",s:"....x..o.o..x..o",h:"xoxoxoxoxoxoxoxo",b:"R..8..R...7.8..."},
+"Slow rock ballad":{kit:"soft",bpm:70,k:"x.......x.x.....",s:"....x.......x...",h:"x.o.x.o.x.o.x.o.",b:"R.......5.....3."},
+"Cha-cha":{kit:"latin",bpm:116,k:"x.......x.......",r:"....x.......x...",c:"..o...xx..o...xx",h:"x...x...x...x...",b:"R.....5.R...5.8."}
 };
 const NAMESK=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];NAMESK.forEach((n,i)=>$('key').add(new Option(n+' major',i)));
 for(const n in P)$('feel').add(new Option(n));
@@ -148,11 +149,11 @@ function SLOTS_UI(){
   };
 }
 $('f_all').onchange=e=>loadMany([...e.target.files]);
-$('clear').onclick=async()=>{for(const k in samples)delete samples[k];document.querySelectorAll('input[type=file]').forEach(i=>i.value='');try{await db('readwrite',s=>s.clear());}catch(e){}report();};
+$('clear').onclick=async()=>{for(const k in samples)delete samples[k];kit={};document.querySelectorAll('input[type=file]').forEach(i=>i.value='');try{await db('readwrite',s=>s.clear());}catch(e){}report();};
 // plays a loaded file; returns false so the synth sound is used when there is none
 function play(k,t,v,rate,len){
-  const buf=samples[k]||drum[k];if(!buf)return false;
-  const n=ctx.createBufferSource(),g=ctx.createGain();n.buffer=buf;n.playbackRate.value=rate||(k==='conga'&&!samples.conga?1.6:1);
+  const mine=samples[k]||kit[P[$('feel').value].kit+'_'+k],buf=mine||drum[k];if(!buf)return false;
+  const n=ctx.createBufferSource(),g=ctx.createGain();n.buffer=buf;n.playbackRate.value=rate||(k==='conga'&&!mine?1.6:1);
   g.gain.setValueAtTime(v,t);if(len)g.gain.setTargetAtTime(0,t+len,0.03);
   n.connect(g).connect(bus.drums);n.start(t);if(len)n.stop(t+len+0.2);return true;
 }
@@ -201,11 +202,26 @@ async function use(k,data,name,note){
   try{await db('readwrite',s=>s.put({data,name,note:noteBox(k)&&noteBox(k).value},k));}catch(e){}
 }
 async function restore(){
+  try{const text=await db('readonly',s=>s.get('kit'));if(text)await loadKit(text);}catch(e){}
   for(const k of SLOTS){try{const x=await db('readonly',s=>s.get(k));if(x){samples[k]=await ctx.decodeAudioData(x.data.slice(0));if(x.note&&noteBox(k))noteBox(k).value=x.note;}}catch(e){}}
   report();
 }
 let netText='';
-function report(){$('status').textContent=netText+' Your files: '+(Object.keys(samples).join(', ')||'none')+'.';}
+let kit={};
+async function loadKit(text){
+  const pack=JSON.parse(text),next={};
+  for(const [k,b64] of Object.entries(pack.sounds))next[k]=await ctx.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer);
+  kit=next;
+  if(kit.bass){samples.bass=kit.bass;$('bassNote').value=pack.bassNote;}
+}
+$('f_kit').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  if(!ctx){$('status').textContent='Tap Enable first, then choose the kit again.';e.target.value='';return;}
+  try{const text=await file.text();await loadKit(text);
+    try{await db('readwrite',s=>{s.delete('bass');s.put(text,'kit');});}catch(x){}report();}
+  catch(x){$('status').textContent='That is not a kit file.';}
+};
+function report(){$('status').textContent=netText+(Object.keys(kit).length?' Kit file loaded.':' No kit file yet.')+' Your files: '+(Object.keys(samples).join(', ')||'none')+'.';}
 // works out the slot and note from a file name such as bass_A1.wav
 async function loadMany(files){
   if(!ctx){$('status').textContent='Tap Enable first, then choose the files again.';return;}
