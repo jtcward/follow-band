@@ -47,7 +47,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <div><div class="knob" data-for="bpm"></div>TEMPO</div>
 <div><div class="knob" data-for="gate"></div>GATE</div>
 </div>
-<input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.01" hidden>
+<input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" hidden>
 <div class="grid">
 <label class="wide">Style<select id="feel"></select></label>
 <label>Key<select id="key"><option value="-1">Any</option></select></label>
@@ -109,7 +109,7 @@ function chord(buf,rate,key){
   return best;
 }
 const $=id=>document.getElementById(id), NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-let ctx,an,src,stream,noise,root=null,type='',strum=0,quiet=0,bar=0,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
+let ctx,an,an2,seen=0,src,stream,noise,root=null,type='',strum=0,quiet=0,bar=0,heard=[],playing=false,step=0,next=0,taps=[],fillReq=false,filling=false;
 // One character per 16th note. k kick, s snare, r rim/clave, h hat/shaker, c conga, w cowbell. Bass: R root, 5 fifth.
 const P={
 "Country train beat":{bpm:110,k:"x...x...x...x...",s:"ooXoooXoooXoooXo",h:"................",b:"R...5...R...5..."},
@@ -184,12 +184,13 @@ function sample(kind,t,m,len,v,out){
 }
 async function open(id){
   stream&&stream.getTracks().forEach(t=>t.stop());src&&src.disconnect();
-  stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  src=ctx.createMediaStreamSource(stream);src.connect(an);
+  stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}}});
+  src=ctx.createMediaStreamSource(stream);// look at input 1 and input 2 separately
+  const split=ctx.createChannelSplitter(2);src.connect(split);split.connect(an,0);split.connect(an2,1);
 }
 $('on').onclick=async()=>{
   try{
-    if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});an=ctx.createAnalyser();an.fftSize=8192;
+    if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});an=ctx.createAnalyser();an.fftSize=8192;an2=ctx.createAnalyser();an2.fftSize=8192;
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
       setInterval(listen,40);setInterval(schedule,25);}
     await ctx.resume();if(!bus.drums){mixer();download();}await open();
@@ -201,8 +202,12 @@ $('on').onclick=async()=>{
 };
 $('dev').onchange=()=>open($('dev').value);
 function listen(){
-  const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);
-  let s=0;for(const x of b)s+=x*x;const rms=Math.sqrt(s/b.length);$('lvl').value=rms;
+  const read=x=>{const d=new Float32Array(x.fftSize);x.getFloatTimeDomainData(d);let s=0;for(const v of d)s+=v*v;return {d,rms:Math.sqrt(s/d.length)};};
+  const one=read(an),two=read(an2),use=two.rms>one.rms?two:one,b=use.d,rms=use.rms;
+  // if no chord has been named for a few seconds, show what is coming in
+  if(stream&&ctx.currentTime-seen>3){const n=x=>Math.round(x*1000);
+    $('msg').textContent='In1: '+n(one.rms)+'  In2: '+n(two.rms)+'  Gate: '+n(+$('gate').value)+(rms<+$('gate').value?'  too quiet':'  no chord yet');}
+  $('lvl').value=rms;
   let r=0;for(let i=b.length-2048;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/2048);
   if(r>+$('gate').value&&r>quiet*1.35)strum=ctx.currentTime; // sudden rise in level = a new strum
   quiet=r;
@@ -211,7 +216,7 @@ function listen(){
   if(!c)return;
   // vote over the last 5 readings so one bad frame doesn't move the bass
   const name=NAMES[c.root]+c.type;heard.push(name);if(heard.length>5)heard.shift();
-  if(heard.filter(x=>x===name).length>=3){root=40+(c.root+8)%12;type=c.type;$('note').textContent=name;}
+  if(heard.filter(x=>x===name).length>=3){root=40+(c.root+8)%12;type=c.type;$('note').textContent=name;seen=ctx.currentTime;$('msg').textContent='Hearing input '+(use===two?2:1);}
 }
 function env(node,t,v,len){const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);node.connect(g).connect(bus.drums);node.start(t);node.stop(t+len);}
 function kick(t){if(play('kick',t,1))return;const o=ctx.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);env(o,t,0.9,0.25);}
