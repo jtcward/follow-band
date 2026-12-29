@@ -143,7 +143,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <label class="item">Key<select id="key"><option value="-1">Any</option></select></label>
 <label class="item">Tidy loops<input type="checkbox" id="smart" checked></label>
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
-<p>The amps suit an electric plugged straight in. Natural suits an acoustic or a mic.</p>
+<p>Natural keeps the sound of your own amp, or an acoustic. The amp settings are for an electric plugged straight in.</p>
 <label class="item">Guitar input<select id="dev"><option>Turn on first</option></select></label>
 <label class="item">Noise gate<input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" class="bar"></label><p id="inTxt">Raise the gate if the band reacts to noise. Lower it if soft playing is missed.</p>
 <button class="item" id="teach">Teach the bass your taste<small>Open</small></button>
@@ -366,12 +366,13 @@ function mixer(){
 }
 let roomSend=null,loopIn=null,loopRoom=null;
 // ---- Loop tone: what the recorded guitar goes through on its way to the Loop volume. Filters are [type, Hz, dB or Q].
+// Natural leaves the guitar's own amp alone: only rumble comes out, with a lighter hand on the levels.
 const TONES={
   raw:{room:0,out:1,post:[]},
-  natural:{room:0.16,out:1,post:[['highpass',75,0.7],['peaking',280,-2.5],['highshelf',5500,2]]},
+  natural:{room:0.08,out:0.87,squeeze:0.3,post:[['highpass',65,0.7]]},
   clean:{room:0.2,out:0.73,late:0.004,drive:1.6,pre:[['highpass',85,0.7]],post:[['lowshelf',130,1.5],['peaking',450,-4],['peaking',2600,4],['lowpass',5200,0.54],['lowpass',5200,1.3]]},
   drive:{room:0.16,out:0.42,late:0.004,drive:9,lean:0.25,pre:[['highpass',150,0.7],['peaking',800,3]],post:[['highpass',75,0.7],['peaking',130,2.5],['peaking',2200,3.5],['lowpass',4500,0.54],['lowpass',4500,1.3]]}};
-const tone=()=>TONES[$('tone').value]?$('tone').value:'clean';
+const tone=()=>TONES[$('tone').value]?$('tone').value:'natural';
 function toneChain(c,from,to,T){
   let at=from;const add=n=>{at.connect(n);at=n;},eq=list=>{for(const [type,f,x] of list||[]){const n=c.createBiquadFilter();n.type=type;n.frequency.value=f;
     if(type==='highpass'||type==='lowpass')n.Q.value=20*Math.log10(x);else n.gain.value=x;add(n);}}; // these two take their Q in decibels
@@ -742,14 +743,14 @@ function loudness(d,rate){
   return all.sort((x,y)=>x-y)[Math.floor(all.length*0.8)]||0;
 }
 // Brings every loop to the same level and evens out loud and soft strums. It runs round the loop, so the seam can't pump.
-function even(d,rate,loud){
+function even(d,rate,loud,squeeze=TONES[tone()].squeeze||0.55){
   if(loud<0.0005)return d;
   const hop=Math.round(rate*0.005),n=Math.ceil(d.length/hop),level=[],peak=[],gain=new Float32Array(n),lift=Math.min(8,Math.max(0.25,0.16/loud)),hush=+$('gate').value*0.6;
   for(let j=0;j<n;j++){let e=0,p=0,m=0;for(let k=j*hop;k<Math.min(d.length,(j+1)*hop);k++){const x=Math.abs(d[k]);e+=x*x;m++;if(x>p)p=x;}level.push(Math.sqrt(e/m));peak.push(p);}
   const rise=1-Math.exp(-0.005/0.012),fall=1-Math.exp(-0.005/0.18);let follow=level[n-1],soft=1;
   for(let j=-Math.min(n,200);j<n;j++){const k=(j+n)%n,x=Math.max(level[k],level[(k+1)%n]);follow+=(x-follow)*(x>follow?rise:fall);
     const over=follow/(loud*0.7),quiet=x<hush?Math.max(0.3,x/hush):1;soft+=(quiet-soft)*(quiet>soft?0.6:0.04); // hiss between strums sinks slowly, strums come back at once
-    if(j>=0)gain[k]=lift*soft*(over>1?Math.pow(over,-0.55):1);}
+    if(j>=0)gain[k]=lift*soft*(over>1?Math.pow(over,-squeeze):1);}
   for(let j=0;j<n;j++)for(const k of [(j+n-1)%n,j,(j+1)%n])if(peak[k]*gain[j]>0.95)gain[j]=0.95/peak[k];
   const out=new Float32Array(d.length);
   for(let j=0;j<n;j++){const g=gain[j],by=(gain[(j+1)%n]-g)/hop;for(let i=0,k=j*hop;i<hop&&k<d.length;i++,k++)out[k]=d[k]*(g+by*i);}
@@ -758,7 +759,7 @@ function even(d,rate,loud){
 // the finished sound of a clip, kept until the clip or tone changes
 let made={};
 function loopSound(c){
-  const key=[c.from,c.to,tone()==='raw',$('gate').value].join();if(made.data===c.data&&made.key===key)return made.buf;
+  const key=[c.from,c.to,tone()==='raw',TONES[tone()].squeeze,$('gate').value].join();if(made.data===c.data&&made.key===key)return made.buf;
   let d=seam(c);if(tone()!=='raw')d=even(d,c.rate,loudness(d,c.rate));
   const buf=toBuffer(d,c.rate);made={data:c.data,key,buf};return buf;
 }
@@ -775,7 +776,7 @@ function endNode(n,t=0){
   const now=ctx.currentTime;t=Math.max(t,now+0.012);
   try{if(n.env){const g=n.env.gain;g.setValueAtTime(1,Math.max(now,t-LEAD));g.linearRampToValueAtTime(0,t);}n.stop(n.env?t:0);}catch(e){}
 }
-$('tone').value='clean';try{const x=localStorage.getItem('followband.tone');if(TONES[x])$('tone').value=x;}catch(e){}
+$('tone').value='natural';try{const x=localStorage.getItem('followband.tone');if(TONES[x])$('tone').value=x;}catch(e){}
 $('tone').onchange=()=>{
   try{localStorage.setItem('followband.tone',tone());}catch(e){}
   if(!bus.loop)return;setTone();
@@ -868,7 +869,7 @@ function finishLoop(end){
     const c={...record(from,len,n*loop.six,loop.chart,n),six:loop.six,len:n,feel:$('feel').value,chart:loop.chart,grooves:loop.grooves,from:0,to:loop.chart.length,pace:1};
     const buf=loopSound(c),when=Math.max(end+first,ctx.currentTime+0.05);
     endNode(opening,when);playLoop(buf,when,true,when-end); // the same sound on both sides, so the crossfade can't be heard
-    loop.clip=loop.now=c;loopShow();if(hot(c.data))$('msg').textContent='That loop is distorting: your guitar is coming in too loud. Turn it down and record again.';
+    loop.clip=loop.now=c;loopShow();if(hot(c.data))$('msg').textContent='That loop is distorting: it is coming in too loud. Turn down the gain on your interface and record again.';
   },Math.max(0,(end+first-ctx.currentTime)*1000-250));
 }
 // the finished recording, with a little from either side of it
@@ -936,7 +937,7 @@ function keepTake(part,end){
     takes[part.id]={...rec,buf};part.chords=text;part.mix=mix;save();
     try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){}
     if(playing)toggle();apply(base);recPart=null;show('song');
-    $('songMsg').textContent=(part.name||'Part')+' recorded: '+bars+' bars. '+(hot(rec.data)?'It is distorting: turn your guitar down and record again.':'Check the chords below.');
+    $('songMsg').textContent=(part.name||'Part')+' recorded: '+bars+' bars. '+(hot(rec.data)?'It is distorting: turn down the gain on your interface and record again.':'Check the chords below.');
   });
 }
 const run={sec:0,bar:0,rep:false,skip:false,cur:null,plan:[]};
