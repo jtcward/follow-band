@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Follow Band</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:pan-x pan-y}
+html{-webkit-text-size-adjust:100%}select,input{font-size:16px!important}#bpm{font-size:24px!important}
 html,body{margin:0;height:100%;background:#141414;overflow:hidden}
 body{font:13px system-ui;color:#fff;padding:6px;height:100dvh;text-shadow:0 1px 2px #000}
 .pedal{max-width:430px;height:100%;margin:auto;padding:10px 14px 12px;border-radius:24px;border:2px solid #e8737a;display:flex;flex-direction:column;justify-content:space-between;gap:6px;
@@ -51,14 +52,14 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 #edBars span{position:absolute;top:3px;font:11px ui-monospace,monospace;color:#ffb3b5;padding-left:4px}
 #edChords button{position:absolute;top:22px;height:44px;padding:0 2px;border-radius:6px;overflow:hidden;white-space:nowrap;font-size:15px;box-shadow:none}
 #edChords button.now{background:#6f6}#edChords button.out{opacity:.35}
-#edWave{top:70px;height:100px}#edPick{top:18px;height:152px;border:3px solid #fd0;border-radius:8px;pointer-events:none}
+#edWave,#edGrid{top:70px;height:100px}#edGrid{pointer-events:none}#edPick{top:18px;height:152px;border:3px solid #fd0;border-radius:8px;pointer-events:none}
 .edCut{top:70px;height:100px;background:rgba(18,2,3,.78);pointer-events:none}
 #edHead{top:18px;height:152px;width:2px;background:#6f6;pointer-events:none}
 .edGrip{top:70px;height:126px;width:44px;margin-left:-22px;touch-action:none;cursor:ew-resize}
 .edGrip::before{content:"";position:absolute;left:20px;top:0;width:4px;height:100px;background:#fd0}
 .edGrip::after{content:"\2194";position:absolute;left:4px;bottom:0;width:36px;height:28px;border-radius:8px;background:#fd0;color:#222;font:700 20px/28px system-ui;text-align:center;text-shadow:none}
 .edRow{display:flex;gap:6px;align-items:center;margin:8px 0}.edRow button{height:40px;flex:1}.edRow span{flex:1.2;font-weight:700}
-#edRoots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#edRoots button{height:44px;padding:0;font-size:13px}#edRoots .sel,#edTypes .sel{background:linear-gradient(#fff3a0,#e0a800)}
+#edRoots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#edRoots button{height:44px;padding:0;font-size:13px}#edSnaps button{padding:0 2px;font-size:13px}#edCut:not(:disabled),#edSnaps .sel,#edRoots .sel,#edTypes .sel{background:linear-gradient(#fff3a0,#e0a800)}
 </style></head><body>
 <div class="pedal">
 <header><div id="led"></div><h1>FOLLOW BAND</h1></header>
@@ -95,11 +96,14 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <div id="edit" class="panel" hidden>
 <div class="row"><button id="edDone">Done</button><h3 id="edTitle">Edit loop</h3><button id="edUndo">Undo</button></div>
 <p id="edInfo"></p>
-<div id="edScroll"><div id="edIn"><div id="edBars"></div><div id="edChords"></div><canvas id="edWave"></canvas><div class="edCut" id="edCutA"></div><div class="edCut" id="edCutB"></div><div id="edPick" hidden></div><div id="edHead" hidden></div>
+<div id="edScroll"><div id="edIn"><div id="edBars"></div><div id="edChords"></div><canvas id="edWave"></canvas><div id="edGrid"></div><div class="edCut" id="edCutA"></div><div class="edCut" id="edCutB"></div><div id="edPick" hidden></div><div id="edHead" hidden></div>
 <div class="edGrip" id="edA" role="slider" tabindex="0" aria-label="Loop start"></div><div class="edGrip" id="edB" role="slider" tabindex="0" aria-label="Loop end"></div></div></div>
 <div class="edRow"><button id="edPlay" style="flex:2">Play</button><button id="edOut" aria-label="Zoom out">Zoom -</button><button id="edZoom" aria-label="Zoom in">Zoom +</button></div>
-<div class="edRow"><span>Slide the loop</span><button id="edL">&#9664; half beat</button><button id="edR">half beat &#9654;</button></div>
-<p id="edHelp">Drag the yellow handles to trim by whole bars. Tap a chord to fix it, or tap the sound wave to fix just that beat.</p>
+<div class="edRow"><button id="edCut">Cut off the dark parts</button></div>
+<div class="edRow" id="edSnaps"></div>
+<div class="edRow"><span id="edCount" style="flex:2"></span><button id="edLess">- beat</button><button id="edMore">+ beat</button></div>
+<div class="edRow"><span>Slide the loop</span><button id="edL">&#9664; earlier</button><button id="edR">later &#9654;</button></div>
+<p id="edHelp">Drag the yellow handles to choose what plays, then tap Cut to remove the rest. If the band counts too many or too few beats, change it with - and + and its tempo adjusts to fit your loop. Tap a chord to fix it, or tap the sound wave to fix just that beat.</p>
 <div id="edFix" hidden><p id="edSay"></p><div id="edRoots"></div><div class="edRow" id="edTypes"></div>
 <div class="edRow"><button id="edAll" hidden></button></div>
 <div class="edRow"><span>Starts</span><button id="edS0">&#9664; earlier</button><button id="edS1">later &#9654;</button></div>
@@ -571,7 +575,7 @@ function finishLoop(end){
   loop.chart=loop.chart.slice(shift).concat(loop.chart.slice(-1).flatMap(c=>Array(shift).fill(c)));
   loop.chart=tidy(loop.chart);
   if(recPart){const part=recPart;loop.state='off';loopShow();keepTake(part,end);return;}
-  loop.state='play';loop.pos=0;loop.clip=loop.swap=null;loop.origin=end;loop.win=[0,loop.chart.length];loopShow();
+  loop.state='play';loop.pos=0;loop.clip=loop.swap=null;loop.origin=end;loop.win=[0,loop.chart.length];loop.pace=1;loopShow();
   const start=(buf,when,offset,repeat)=>{const n=ctx.createBufferSource();n.buffer=buf;n.loop=repeat;n.connect(bus.loop);n.start(when,offset);loop.nodes.push(n);};
   // the opening is already on tape; the rest is ready just after the last bar ends
   start(cut(t0+late,t0+late+first),end,0,false);
@@ -579,7 +583,7 @@ function finishLoop(end){
   setTimeout(()=>{if(loop.state!=='play'||loop.id!==mine)return;
     const buf=cut(t0+late,t0+len+late);if($('smart').checked)fillGap(buf.getChannelData(0),P[$('feel').value].n*loop.six*buf.sampleRate,loop.chart,P[$('feel').value].n);
     const when=Math.max(end+first,ctx.currentTime+0.02);start(buf,when,(when-end)%len,true);
-    loop.clip={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,six:loop.six,len:P[$('feel').value].n,feel:$('feel').value,chart:loop.chart,grooves:loop.grooves,from:0,to:loop.chart.length};loopShow();
+    loop.clip={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,six:loop.six,len:P[$('feel').value].n,feel:$('feel').value,chart:loop.chart,grooves:loop.grooves,from:0,to:loop.chart.length,pace:1};loopShow();
   },Math.max(0,(end+late-ctx.currentTime)*1000+120));
 }
 // runs on every 16th note
@@ -593,12 +597,11 @@ function grooveFrom(end,len,six){
   return [...steps].sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]).sort((a,b)=>a-b);
 }
 function loopStep(t,i,len,six){
-  if(i===0&&loop.state==='play'&&loop.swap)swapLoop(t);
   if(i===0){
     const learned=grooveFrom(t,len,six);
     if((loop.state==='rec'||loop.state==='closing')&&loop.chart.length)loop.grooves.push(learned);
     const take=songActive()&&run.plan[run.sec]&&run.plan[run.sec].take;
-    groove=take?take.grooves[run.bar%take.bars]:loop.state==='play'?loop.grooves[Math.floor(loop.pos/len)%loop.grooves.length]:learned;
+    groove=take?take.grooves[run.bar%take.bars]:loop.state==='play'?loop.grooves[Math.floor(loop.pos%loop.chart.length/len)%loop.grooves.length]:learned;
     if(!$('follow').checked)groove=null;
   }
   if(i===0){
@@ -670,13 +673,15 @@ function songBar(t){
   apply(base);apply(sec.mix);
   if(sec.style&&P[sec.style])$('feel').value=sec.style;
   if(sec.take){
-    $('bpm').value=sec.take.bpm; // recorded audio only lines up at its own tempo
+    $('bpm').value=Math.round(sec.take.bpm); // recorded audio only lines up at its own tempo
     if(sec.take.play&&run.bar%sec.take.bars===0){
       if(run.audio){try{run.audio.stop(t);}catch(e){}}
       const n=ctx.createBufferSource();n.buffer=sec.take.buf;n.connect(bus.loop);n.start(t);run.audio=n;loop.nodes.push(n);
     }
   }else if(run.audio){try{run.audio.stop(t);}catch(e){}run.audio=null;}
   run.cur=sec.bars[run.bar];
+  run.six=sec.take?sec.take.six||15/sec.take.bpm:0;
+  run.short=sec.take&&sec.take.steps&&run.bar%sec.take.bars===sec.take.bars-1?sec.take.steps%sec.take.len:0; // the last bar of a loop can be cut short
   if(run.bar===sec.bars.length-1&&!run.rep&&run.plan[run.sec+1])filling=true; // fill into the next part
   showSong();return true;
 }
@@ -740,7 +745,8 @@ function clickIn(at){
     g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.06);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.07);loop.nodes.push(o);}
 }
 // ---- Loop editor. A clip is a whole recording plus the part of it that plays:
-// {data, rate, six, len (16ths in a bar), feel, chart (one chord per 16th), grooves (one per bar), from, to (16ths)}.
+// {data, rate, six, len (16ths in a bar), feel, chart (one chord per 16th), grooves (one per bar), from, to (16ths, may be fractions),
+// pace (how many 16ths the band counts for each recorded one)}.
 // Trimming only moves from and to, so the cut bars can always be dragged back.
 let ed=null;
 const chordName=c=>c&&c.root!==null?NAMES[c.root%12]+c.type:'?';
@@ -761,28 +767,32 @@ function clipAudio(c){
   if(c.from>0||c.to<c.chart.length)for(let i=0;i<f;i++){d[i]*=i/f;d[d.length-1-i]*=i/f;}
   return d;
 }
-// strum accents for the bars that play, which may not start on one of the recorded bar lines
-function clipGrooves(c){
-  const out=[];
-  for(let a=c.from;a<c.to;a+=c.len){const hits=new Set([0]);let any=false;
-    for(let i=0;i<c.len;i++){const g=c.grooves[Math.floor((a+i)/c.len)];if(g){any=true;if(g.includes((a+i)%c.len))hits.add(i);}}
-    out.push(any?[...hits].sort((x,y)=>x-y):null);}
-  return out;
+const beatOf=c=>/6\/8/.test(c.feel)?6:4;
+// how many 16ths the band counts for the part that plays: exact on the grid, otherwise the nearest whole beat
+function stepsOf(c,span=c.to-c.from){const x=span*c.pace,n=Math.round(x),beat=beatOf(c);return Math.abs(x-n)<1e-6?n:Math.max(beat,Math.round(x/beat)*beat);}
+// the part that plays, with its own tempo: the band speeds up or slows down so the loop is exactly that many 16ths long
+function played(c){
+  const steps=stepsOf(c),k=(c.to-c.from)/steps,grooves=Array(Math.ceil(steps/c.len)).fill(null);
+  c.grooves.forEach((g,j)=>g&&g.forEach(h=>{const at=Math.round((j*c.len+h-c.from)/k);
+    if(at>=0&&at<steps)(grooves[Math.floor(at/c.len)]=grooves[Math.floor(at/c.len)]||new Set([0])).add(at%c.len);}));
+  return {steps,six:c.six*k,chart:Array.from({length:steps},(_,i)=>c.chart[Math.min(c.chart.length-1,Math.floor(c.from+(i+0.5)*k))]),grooves:grooves.map(g=>g&&[...g].sort((x,y)=>x-y))};
 }
 // changes over to the edited loop exactly on a bar line
 function swapLoop(t){
-  const c=loop.swap,d=clipAudio(c),buf=ctx.createBuffer(1,d.length,c.rate),n=ctx.createBufferSource();
+  const c=loop.swap,part=played(c),d=clipAudio(c),buf=ctx.createBuffer(1,d.length,c.rate),n=ctx.createBufferSource();
   for(const x of loop.nodes){try{x.stop(t);}catch(e){}}
   buf.getChannelData(0).set(d);n.buffer=buf;n.loop=true;n.connect(bus.loop);n.start(t);loop.nodes=[n];
-  loop.chart=c.chart.slice(c.from,c.to);loop.grooves=clipGrooves(c);loop.win=[c.from,c.to];loop.origin=t;loop.pos=0;loop.swap=null;
+  loop.chart=part.chart;loop.grooves=part.grooves;loop.six=part.six;$('bpm').value=Math.round(15/part.six);loop.win=[c.from,c.to];loop.pace=c.pace;loop.origin=t;loop.pos=0;loop.swap=null;
 }
 // a loop recorded into a song part, with the chords as they are typed there
 const chordWords=text=>text.trim().split(/[\s|]+/).filter(w=>barsOf(w).length);
 function takeClip(part){
-  const t=takes[part.id],six=15/t.bpm,len=Math.round(t.data.length/t.rate/six/t.bars),full=t.full,size=t.bars*len,from=full?full.from:0;
-  const chart=full?full.chart.slice():Array(size).fill({root:null,type:''}),typed=barsOf(part.chords);
-  if(typed.length)for(let i=0;i<size;i++){const b=typed[Math.floor(i/len)%typed.length],c=b[Math.floor(i%len*b.length/len)];chart[from+i]={root:c.root,type:c.type};}
-  return {data:full?full.data:t.data,rate:t.rate,six,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),chart,grooves:full?full.grooves:t.grooves,from,to:from+size};
+  const t=takes[part.id],now=t.six||15/t.bpm,len=t.len||Math.round(t.data.length/t.rate/now/t.bars),full=t.full,size=t.steps||t.bars*len,typed=barsOf(part.chords);
+  const c={data:full?full.data:t.data,rate:t.rate,six:full&&full.six||now,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),
+    chart:full?full.chart.slice():Array(size).fill({root:null,type:''}),grooves:full?full.grooves:t.grooves,from:full?full.from:0,to:full?full.to:size,pace:full&&full.pace||1};
+  if(typed.length)c.chart.forEach((_,i)=>{const at=Math.floor((i+0.5-c.from)*size/(c.to-c.from));if(at<0||at>=size)return;
+    const b=typed[Math.floor(at/len)%typed.length],x=b[Math.floor(at%len*b.length/len)];c.chart[i]={root:x.root,type:x.type};});
+  return c;
 }
 // one bar as text, with as few commas as say it exactly
 function barText(bar){
@@ -790,21 +800,24 @@ function barText(bar){
     if(bar.every((c,i)=>sameChord(c,bar[i-i%size])))return [...Array(k).keys()].map(j=>chordName(bar[j*size])).join(',');}
 }
 async function saveTake(){
-  const {clip:c,part,trimmed}=ed,old=takes[part.id],bars=(c.to-c.from)/c.len,chart=fillStart(c.chart),words=[];
-  if(chart[0].root!==null)for(let a=c.from;a<c.to;a+=c.len)words.push(barText(chart.slice(a,a+c.len)));
+  const {clip:c,part,trimmed}=ed,old=takes[part.id],{steps,six,chart:heard,grooves}=played(c),bars=Math.ceil(steps/c.len),chart=fillStart(heard),words=[];
+  if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>chart[Math.min(a+i,steps-1)])));
   if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
-  const d=clipAudio(c),rec={data:d,rate:c.rate,bpm:old.bpm,grooves:clipGrooves(c),bars,play:old.play};
-  if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,chart,grooves:c.grooves,from:c.from,to:c.to};
+  const d=clipAudio(c),rec={data:d,rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,play:old.play};
+  if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
   const buf=ctx.createBuffer(1,d.length,c.rate);buf.getChannelData(0).set(d);
   takes[part.id]={...rec,buf};part.chords=words.join(' ');save();drawSong();
-  $('songMsg').textContent=(part.name||'Part')+' updated: '+bars+' bars.';
+  $('songMsg').textContent=(part.name||'Part')+' updated: '+lengthText(steps,c)+'.';
   try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){$('songMsg').textContent='Updated for now, but this device could not save the loop. It will be back to the old one next time.';}
 }
-const PAD=24;
+const PAD=24;let snapTo=1; // how finely the handles move: an index into snaps()
+const snaps=()=>[['Bar',ed.clip.len],['Beat',ed.beat],['1/2',ed.beat/2],['1/4',ed.beat===6?1:ed.beat/4],['Free',0]];
+function lengthText(steps,c){const bars=Math.floor(steps/c.len),beats=+(steps%c.len/beatOf(c)).toFixed(2),n=(x,w)=>x+' '+w+(x===1?'':'s');
+  return [bars&&n(bars,'bar'),beats&&n(beats,'beat')].filter(Boolean).join(' and ');}
 function openEdit(clip,part){
   if(!clip)return;
   if(playing&&(part||songActive()))toggle();
-  ed={clip,part,sel:null,undo:[],zoom:1,before:null,trimmed:false,drag:null,beat:/6\/8/.test(clip.feel)?6:4};
+  ed={clip,part,sel:null,undo:[],zoom:1,before:null,trimmed:false,drag:null,beat:beatOf(clip)};
   if(part){ed.before={...snap(),bpm:$('bpm').value};apply(part.mix);}
   $('edTitle').textContent=part?'Edit '+(part.name||'part'):'Edit loop';
   $('edit').hidden=false;$('edit').scrollTop=0;edDraw();$('edScroll').scrollLeft=Math.max(0,edX(clip.from)-PAD);requestAnimationFrame(edTick);
@@ -820,41 +833,44 @@ function edPlay(){
   if(playing)toggle();
   if(!on){
     if(P[$('feel').value].n!==c.len)$('feel').value=c.feel;
-    $('bpm').value=Math.round(150/c.six)/10;toggle();loop.state='play';loop.six=c.six;loop.swap=c;loopShow();
+    toggle();loop.state='play';loop.six=played(c).six;loop.swap=c;loopShow();
   }
   edDraw(true);
 }
 // makes what you hear match the screen: chords at once, trims from the next bar line
 function edSync(){
   const c=ed.clip;if(!playing||loop.state!=='play')return;
-  if(!loop.swap&&loop.win[0]===c.from&&loop.win[1]===c.to)loop.chart=c.chart.slice(c.from,c.to);else loop.swap=c;
+  if(!loop.swap&&loop.win[0]===c.from&&loop.win[1]===c.to&&loop.pace===c.pace)loop.chart=played(c).chart;else loop.swap=c;
 }
-const edMark=()=>{const c=ed.clip;ed.undo.push({chart:c.chart.slice(),from:c.from,to:c.to,sel:ed.sel,trimmed:ed.trimmed});};
+const edMark=()=>ed.undo.push({clip:{...ed.clip},sel:ed.sel,trimmed:ed.trimmed});
 const edX=step=>PAD+step*ed.w;
 function edDraw(keepWave){
-  const c=ed.clip,N=c.chart.length;
+  const c=ed.clip,N=c.chart.length,part=played(c),k=(c.to-c.from)/part.steps,cut=c.from>0||c.to<N;
   if(!keepWave){
     const view=$('edScroll').clientWidth-PAD*2,bars=N/c.len;ed.min=Math.min(1,view/bars/76);
     ed.w=Math.max(76,view/bars)*ed.zoom/c.len;
     const wide=N*ed.w,cv=$('edWave'),dpr=Math.min(2,devicePixelRatio||1,16000/wide);$('edIn').style.width=wide+PAD*2+'px';
     cv.style.left=PAD+'px';cv.style.width=wide+'px';cv.width=Math.round(wide*dpr);cv.height=100*dpr;
     const g=cv.getContext('2d'),W=cv.width,H=cv.height,per=c.data.length/W;let top=0.01;for(const x of c.data)top=Math.max(top,Math.abs(x));
-    for(let s=0;s<=N;s+=ed.beat){g.fillStyle=s%c.len?'#4a1518':'#a04045';g.fillRect(Math.min(W-1,Math.round(s*ed.w*dpr)),0,1,H);}
     g.fillStyle='#ff5a5f';
     for(let x=0;x<W;x++){let hi=0;for(let i=Math.floor(x*per),e=Math.min(c.data.length,Math.ceil((x+1)*per));i<e;i++)hi=Math.max(hi,Math.abs(c.data[i]));
       const h=Math.max(1,Math.sqrt(hi/top)*H*0.94);g.fillRect(x,(H-h)/2,1,h);}
   }
-  const bars=(c.to-c.from)/c.len,all=Math.floor(N/c.len);
-  $('edInfo').textContent=bars+(bars===1?' bar':' bars')+(c.to-c.from<N?' of '+all+' recorded':'')+' at '+Math.round(15/c.six)+' BPM';
-  $('edBars').replaceChildren(...Array.from({length:bars},(_,b)=>{const x=el('span',{textContent:b+1});x.style.left=edX(c.from+b*c.len)+'px';return x;}));
+  const bars=part.grooves.length,line=(n,a)=>'repeating-linear-gradient(90deg,rgba(255,255,255,'+a+') 0 1px,transparent 1px '+n*k*ed.w+'px)';
+  $('edGrid').style.cssText='left:'+edX(c.from)+'px;width:'+(c.to-c.from)*ed.w+'px;background:'+line(c.len,0.6)+','+line(ed.beat,0.25);
+  $('edInfo').textContent=lengthText(part.steps,c)+(cut?' out of '+lengthText(N,c):'')+' at '+Math.round(15/part.six)+' BPM';
+  $('edBars').replaceChildren(...Array.from({length:bars},(_,b)=>{const x=el('span',{textContent:b+1});x.style.left=edX(c.from+b*c.len*k)+'px';return x;}));
   ed.runs=runsOf(c.chart).map(r=>{
     const b=el('button',{textContent:chordName(r.c),className:r.b<=c.from||r.a>=c.to?'out':'',onclick:()=>{ed.sel=[r.a,r.b];ed.fixed=null;edDraw(true);}});
     b.style.left=edX(r.a)+1+'px';b.style.width=(r.b-r.a)*ed.w-2+'px';if((r.b-r.a)*ed.w<34)b.style.fontSize='11px';return {...r,node:b};});
   $('edChords').replaceChildren(...ed.runs.map(r=>r.node));
   $('edCutA').style.left='0';$('edCutA').style.width=edX(c.from)+'px';$('edCutB').style.left=edX(c.to)+'px';$('edCutB').style.right='0';
   $('edA').style.left=edX(c.from)+'px';$('edB').style.left=edX(c.to)+'px';
-  for(const [id,v] of [['edA',c.from],['edB',c.to]]){$(id).setAttribute('aria-valuemin',0);$(id).setAttribute('aria-valuemax',all);$(id).setAttribute('aria-valuenow',+(v/c.len).toFixed(2));}
-  $('edUndo').disabled=!ed.undo.length;$('edL').disabled=c.from<2;$('edR').disabled=c.to>N-2;
+  for(const [id,v] of [['edA',c.from],['edB',c.to]]){$(id).setAttribute('aria-valuemin',0);$(id).setAttribute('aria-valuemax',+(N/c.len).toFixed(2));$(id).setAttribute('aria-valuenow',+(v/c.len).toFixed(2));}
+  $('edUndo').disabled=!ed.undo.length;$('edL').disabled=c.from<1e-6;$('edR').disabled=c.to>N-1e-6;$('edCut').disabled=!cut;
+  $('edCount').textContent='Band counts '+part.steps/ed.beat+' beats';
+  for(const [id,by] of [['edLess',-ed.beat],['edMore',ed.beat]]){const n=part.steps+by,bpm=15/(c.six*(c.to-c.from)/n);$(id).disabled=n<ed.beat||bpm<50||bpm>200;}
+  $('edSnaps').replaceChildren(el('span',{textContent:'Snap to'}),...snaps().map(([n],i)=>el('button',{textContent:n,className:i===snapTo?'sel':'',onclick:()=>{snapTo=i;edDraw();}})));
   $('edOut').disabled=ed.zoom<=ed.min;$('edZoom').disabled=ed.zoom>=4;
   $('edPlay').textContent=playing&&loop.state==='play'?'Stop':'Play';
   const s=ed.sel;$('edPick').hidden=$('edFix').hidden=!s;$('edHelp').hidden=!!s;if(!s)return;
@@ -882,11 +898,26 @@ function edEdge(end,by){
   else ed.sel=next;
   ed.fixed=null;edDraw(true);
 }
+// snapping counts whole bars, beats and so on from the other handle; Free goes anywhere
 function edTrim(end,step){
-  const c=ed.clip,N=c.chart.length,bars=(x,room)=>Math.max(1,Math.min(Math.floor(room/c.len),Math.round(x/c.len)));
-  if(end)c.to=c.from+bars(step-c.from,N-c.from)*c.len;else c.from=c.to-bars(c.to-step,c.to)*c.len;
+  const c=ed.clip,room=end?c.chart.length-c.from:c.to,unit=snaps()[snapTo][1]/c.pace,least=ed.beat/c.pace,want=end?step-c.from:c.to-step;
+  let size=Math.min(room,Math.max(least,want));
+  if(unit){const most=Math.floor(room/unit+1e-6),low=Math.max(1,Math.ceil(least/unit-1e-6));if(most<low)return;size=Math.max(low,Math.min(most,Math.round(want/unit)))*unit;}
+  if(end)c.to=Math.min(c.chart.length,c.from+size);else c.from=Math.max(0,c.to-size);
 }
-function edSlide(by){edMark();ed.clip.from+=by;ed.clip.to+=by;ed.trimmed=true;edSync();edDraw(true);}
+// the same recording counted as more or fewer beats, which changes the band's tempo
+function edFit(by){
+  const c=ed.clip,span=c.to-c.from,n=stepsOf(c)+by;edMark();c.pace=n/span;ed.trimmed=true;edSync();edDraw(true);
+}
+// removes what is outside the handles; the sound that plays stays the same
+function edCut(){
+  const c=ed.clip,heard=playing&&loop.state==='play'&&!loop.swap,data=clipAudio(c),{steps,six,chart,grooves}=played(c);
+  edMark();Object.assign(c,{data,six,grooves,chart,from:0,to:steps,pace:1});ed.sel=null;ed.zoom=1;
+  if(heard){loop.win=[0,steps];loop.pace=1;}
+  edDraw();$('edScroll').scrollLeft=0;$('edInfo').textContent=lengthText(steps,c)+' left. Undo brings back the rest.';
+}
+function edSlide(dir){const c=ed.clip,by=(snaps()[snapTo][1]||0.1)/c.pace,go=dir<0?-Math.min(by,c.from):Math.min(by,c.chart.length-c.to);
+  edMark();c.from+=go;c.to+=go;ed.trimmed=true;edSync();edDraw(true);}
 function edMove(){const d=ed.drag,box=$('edScroll').getBoundingClientRect();edTrim(d.end,(d.x-d.off-box.left+$('edScroll').scrollLeft-PAD)/ed.w);
   if(ed.clip.from!==d.from||ed.clip.to!==d.to){d.from=ed.clip.from;d.to=ed.clip.to;edDraw(true);}}
 for(const id of ['edA','edB']){
@@ -894,19 +925,19 @@ for(const id of ['edA','edB']){
   g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);edMark();const c=ed.clip,r=g.getBoundingClientRect();ed.drag={end,x:e.clientX,off:e.clientX-r.left-22,from:c.from,to:c.to};};
   g.onpointermove=e=>{if(ed&&ed.drag){ed.drag.x=e.clientX;edMove();}};
   g.onpointerup=g.onpointercancel=()=>{if(!ed||!ed.drag)return;ed.drag=null;const u=ed.undo[ed.undo.length-1];
-    if(u.from===ed.clip.from&&u.to===ed.clip.to)ed.undo.pop();else{ed.trimmed=true;edSync();}edDraw(true);};
-  g.onkeydown=e=>{const by=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!by)return;e.preventDefault();const c=ed.clip,at=[c.from,c.to];edMark();edTrim(end,(end?c.to:c.from)+by*c.len);
+    if(u.clip.from===ed.clip.from&&u.clip.to===ed.clip.to)ed.undo.pop();else{ed.trimmed=true;edSync();}edDraw(true);};
+  g.onkeydown=e=>{const by=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!by)return;e.preventDefault();const c=ed.clip,at=[c.from,c.to];edMark();edTrim(end,(end?c.to:c.from)+by*(snaps()[snapTo][1]||0.1)/c.pace);
     if(at[0]===c.from&&at[1]===c.to)ed.undo.pop();else{ed.trimmed=true;edSync();}edDraw(true);};
 }
 $('edWave').onclick=e=>{const at=Math.floor(e.offsetX/ed.w/ed.beat)*ed.beat;ed.sel=[Math.max(0,Math.min(ed.clip.chart.length-ed.beat,at))];
   const run=runsOf(ed.clip.chart).find(r=>ed.sel[0]>=r.a&&ed.sel[0]<r.b);ed.sel[1]=Math.max(ed.sel[0]+2,Math.min(run.b,ed.sel[0]+ed.beat));ed.fixed=null;edDraw(true);};
 function edZoomBy(k){const s=$('edScroll'),mid=(s.scrollLeft+s.clientWidth/2-PAD)/ed.w;ed.zoom=Math.max(ed.min,Math.min(4,ed.zoom*k));edDraw();s.scrollLeft=edX(mid)-s.clientWidth/2;}
 $('edZoom').onclick=()=>edZoomBy(2);$('edOut').onclick=()=>edZoomBy(0.5);
-$('edL').onclick=()=>edSlide(-2);$('edR').onclick=()=>edSlide(2);
+$('edCut').onclick=edCut;$('edLess').onclick=()=>edFit(-ed.beat);$('edMore').onclick=()=>edFit(ed.beat);$('edL').onclick=()=>edSlide(-1);$('edR').onclick=()=>edSlide(1);
 $('edS0').onclick=()=>edEdge(false,-2);$('edS1').onclick=()=>edEdge(false,2);$('edE0').onclick=()=>edEdge(true,-2);$('edE1').onclick=()=>edEdge(true,2);
 $('edAll').onclick=()=>{const c=ed.clip,to=c.chart[ed.sel[0]],from=ed.fixed.from;edMark();c.chart=c.chart.map(x=>chordName(x)===from?to:x);ed.fixed=null;
   const r=runsOf(c.chart).find(r=>ed.sel[0]>=r.a&&ed.sel[0]<r.b);ed.sel=[r.a,r.b];edSync();edDraw(true);};
-$('edUndo').onclick=()=>{const u=ed.undo.pop();if(!u)return;Object.assign(ed.clip,{chart:u.chart,from:u.from,to:u.to});ed.sel=u.sel;ed.trimmed=u.trimmed;ed.fixed=null;edSync();edDraw(true);};
+$('edUndo').onclick=()=>{const u=ed.undo.pop();if(!u)return;Object.assign(ed.clip,u.clip);ed.sel=u.sel;ed.trimmed=u.trimmed;ed.fixed=null;edSync();edDraw();};
 $('edPlay').onclick=edPlay;$('edDone').onclick=closeEdit;$('editBtn').onclick=()=>openEdit(loop.clip);
 // the green line follows what you are hearing
 function edTick(){
@@ -915,20 +946,26 @@ function edTick(){
   if(ed.drag){const x=ed.drag.x,by=x<box.left+30?-7:x>box.right-30?7:0;if(by){s.scrollLeft+=by;edMove();}}
   const on=playing&&loop.state==='play'&&loop.win&&loop.origin!==undefined,t=on?(ctx.currentTime-(ctx.outputLatency||0)-loop.origin)/loop.six:-1,go=t>=0&&loop.chart.length>0&&loop.nodes.length>0;
   $('edHead').hidden=!go;let at=-1;
-  if(go){at=loop.win[0]+t%(loop.win[1]-loop.win[0]);$('edHead').style.left=edX(at)+'px';}
+  if(go){const n=loop.chart.length;at=loop.win[0]+t%n*(loop.win[1]-loop.win[0])/n;$('edHead').style.left=edX(at)+'px';}
   for(const r of ed.runs)r.node.classList.toggle('now',at>=r.a&&at<r.b);
 }
+// a recorded loop sets the exact tempo while its part of the song plays
+const songSix=()=>songActive()&&run.six||15/Math.min(200,Math.max(50,+$('bpm').value||100));
 let barNo=-1,fillPat=null,fillLen=0,crashDue=false,nudge=false,drift=0;
 function schedule(){
   if(!playing)return;
-  let six=['rec','closing','play'].includes(loop.state)?loop.six:15/Math.min(200,Math.max(50,+$('bpm').value||100));
+  let six=['rec','closing','play'].includes(loop.state)?loop.six:songSix();
   while(next<ctx.currentTime+0.1){
     let p=P[$('feel').value];
-    if(songActive()&&step%p.n===0){
+    if(songActive()&&(step%p.n===0||step===run.short)){
       step=0;filling=false;
       if(!songBar(next)){later(next,()=>{if(playing)toggle();});next+=10;break;}
       p=P[$('feel').value];
-      six=15/Math.min(200,Math.max(50,+$('bpm').value||100));
+      six=songSix();
+    }
+    if(loop.state==='play'){
+      if(loop.pos&&loop.pos%loop.chart.length===0)step=0; // a loop that ends part way through a bar starts the bar over
+      if(loop.swap&&step%p.n===0){swapLoop(next);six=loop.six;}
     }
     const len=p.n,i=step%len;let changed=false;
     if(songActive()){const c=run.cur[Math.floor(i*run.cur.length/len)];changed=i>0&&(root===null||root%12!==c.root%12);root=c.root;type=c.type;later(next,()=>{if(playing)showSong(i,len);});}
@@ -977,7 +1014,7 @@ function schedule(){
   }
 }
 function toggle(){if(!ctx){$('msg').textContent='Press Enable audio input first.';return;}playing=!playing;if(!playing){stopLoop();if(base){apply(base);if(recPart&&loop.state==='off'){}base=null;}recPart=null;}$('led').classList.toggle('on',playing);if(playing){step=0;barNo=-1;crashDue=filling=false;next=ctx.currentTime+0.05;
-    if(songActive()){base=snap();run.plan=makePlan();run.sec=run.bar=0;run.rep=run.skip=false;run.cur=null;
+    if(songActive()){base=snap();run.plan=makePlan();run.sec=run.bar=0;run.rep=run.skip=false;run.cur=null;run.short=run.six=0;
       if(!run.plan.length){playing=false;$('led').classList.remove('on');$('msg').textContent='Your sequence is empty. Open Song to build one.';return;}
       next=ctx.currentTime+3;loop.target=next;clickIn(next);showSong();}
   }else showSong();}
@@ -989,6 +1026,8 @@ $('addPart').onclick=()=>{song.parts.push({id:Date.now(),name:'Part '+(song.part
 addEventListener('keydown',e=>{if(e.repeat||(e.target.matches&&e.target.matches('input,select,textarea')))return;const k=e.key.toLowerCase();if(ed){if(k===' '){e.preventDefault();edPlay();}return;}if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;else if(k==='l')pressLoop();else if(k==='n')pressSkip();else if(k==='r')pressRep();});
 document.querySelectorAll('button').forEach(b=>b.addEventListener('mouseup',()=>b.blur()));
 </script><script>
+// iPhones ignore the page's own no-zoom setting, so refuse the gestures too
+for(const g of ['gesturestart','gesturechange','dblclick'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
 // Knobs: drag up or down. Each one drives a normal input.
 document.querySelectorAll('.knob').forEach(k=>{
   const el=document.getElementById(k.dataset.for),min=+el.min,max=+el.max,step=+el.step||1;let y,v;
