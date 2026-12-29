@@ -4,6 +4,7 @@ Rhythm section that follows your guitar. Open `index.html` over https (or GitHub
 
 - `drums.json`: real recorded drums at several strengths, loaded automatically by the app.
 - `bass.json`: Jonah's recorded bass notes, loaded automatically.
+- `bass-lines.js`: writes the bass part a bar at a time, aims for the next chord, and learns from the choices made on Setup > Teach the bass. No audio or screen code. Test: `node test/bass-lines-test.js`.
 - `tools/build_drums.py`: rebuilds `drums.json`.
 
 Drum samples: AVL Drumkits by Glen MacArthur, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Trimmed, levelled, and EQ added to the kick drums. `drums.json` is shared under the same licence.
