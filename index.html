@@ -44,6 +44,21 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 .part{border:1px solid #875;border-radius:10px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:6px}
 .part input[type=checkbox]{width:auto}.part input,.part select{width:100%;font-size:16px;border-radius:6px;border:1px solid #777;padding:5px}.part .wide{grid-column:1/-1}.bad{color:#fd0;grid-column:1/-1;font-size:11px}
 #adders{display:flex;flex-wrap:wrap;gap:6px}#seq{padding-left:20px}#seq li{margin:6px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li span{flex:1}
+#editBtn{width:100%}#editBtn:disabled,#edit button:disabled{opacity:.4}
+#edit h3{margin:0;font-size:16px}#edit p{margin:8px 0}#edSay{color:#fd0!important;font-weight:700}
+#edScroll{overflow-x:auto;margin:8px -14px;background:#120203;border:solid #b9bcc2;border-width:2px 0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#edIn{position:relative;height:196px}#edIn>*{position:absolute}
+#edBars span{position:absolute;top:3px;font:11px ui-monospace,monospace;color:#ffb3b5;padding-left:4px}
+#edChords button{position:absolute;top:22px;height:44px;padding:0 2px;border-radius:6px;overflow:hidden;white-space:nowrap;font-size:15px;box-shadow:none}
+#edChords button.now{background:#6f6}#edChords button.out{opacity:.35}
+#edWave{top:70px;height:100px}#edPick{top:18px;height:152px;border:3px solid #fd0;border-radius:8px;pointer-events:none}
+.edCut{top:70px;height:100px;background:rgba(18,2,3,.78);pointer-events:none}
+#edHead{top:18px;height:152px;width:2px;background:#6f6;pointer-events:none}
+.edGrip{top:70px;height:126px;width:44px;margin-left:-22px;touch-action:none;cursor:ew-resize}
+.edGrip::before{content:"";position:absolute;left:20px;top:0;width:4px;height:100px;background:#fd0}
+.edGrip::after{content:"\2194";position:absolute;left:4px;bottom:0;width:36px;height:28px;border-radius:8px;background:#fd0;color:#222;font:700 20px/28px system-ui;text-align:center;text-shadow:none}
+.edRow{display:flex;gap:6px;align-items:center;margin:8px 0}.edRow button{height:40px;flex:1}.edRow span{flex:1.2;font-weight:700}
+#edRoots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#edRoots button{height:44px;padding:0;font-size:13px}#edRoots .sel,#edTypes .sel{background:linear-gradient(#fff3a0,#e0a800)}
 </style></head><body>
 <div class="pedal">
 <header><div id="led"></div><h1>FOLLOW BAND</h1></header>
@@ -69,6 +84,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <div class="check"><input type="checkbox" id="pad"> <span>Strings pad</span></div>
 <div class="check"><input type="checkbox" id="follow" checked> <span>Follow strum</span></div>
 <div class="check"><input type="checkbox" id="smart" checked> <span>Smart trim</span></div>
+<button id="editBtn" disabled>Edit loop</button>
 </div>
 <div class="stomps"><div><button id="tap" aria-label="Tap tempo"></button>TAP</div><div><button id="go" aria-label="Start or stop"></button>START</div><div><button id="fill" aria-label="Fill"></button>FILL</div><div><button id="loop" aria-label="Loop record"></button><span id="loopTxt">LOOP</span></div></div>
 </div>
@@ -76,6 +92,18 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <label class="check"><input type="checkbox" id="songOn"> Play my song (Start follows the sequence)</label>
 <p id="songMsg"></p><h3>Parts</h3><p>Type one chord per bar: D C G D. Use a comma for two in a bar: G,D</p><div id="parts"></div><button id="addPart">+ New part</button>
 <h3>Sequence</h3><p>Tap a part to add it to the end.</p><div id="adders"></div><ol id="seq"></ol></div>
+<div id="edit" class="panel" hidden>
+<div class="row"><button id="edDone">Done</button><h3 id="edTitle">Edit loop</h3><button id="edUndo">Undo</button></div>
+<p id="edInfo"></p>
+<div id="edScroll"><div id="edIn"><div id="edBars"></div><div id="edChords"></div><canvas id="edWave"></canvas><div class="edCut" id="edCutA"></div><div class="edCut" id="edCutB"></div><div id="edPick" hidden></div><div id="edHead" hidden></div>
+<div class="edGrip" id="edA" role="slider" tabindex="0" aria-label="Loop start"></div><div class="edGrip" id="edB" role="slider" tabindex="0" aria-label="Loop end"></div></div></div>
+<div class="edRow"><button id="edPlay" style="flex:2">Play</button><button id="edOut" aria-label="Zoom out">Zoom -</button><button id="edZoom" aria-label="Zoom in">Zoom +</button></div>
+<div class="edRow"><span>Slide the loop</span><button id="edL">&#9664; half beat</button><button id="edR">half beat &#9654;</button></div>
+<p id="edHelp">Drag the yellow handles to trim by whole bars. Tap a chord to fix it, or tap the sound wave to fix just that beat.</p>
+<div id="edFix" hidden><p id="edSay"></p><div id="edRoots"></div><div class="edRow" id="edTypes"></div>
+<div class="edRow"><button id="edAll" hidden></button></div>
+<div class="edRow"><span>Starts</span><button id="edS0">&#9664; earlier</button><button id="edS1">later &#9654;</button></div>
+<div class="edRow"><span>Ends</span><button id="edE0">&#9664; earlier</button><button id="edE1">later &#9654;</button></div></div></div>
 <div id="sheet" hidden><button id="close">Done</button>
 <label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you tap Enable.</p>
@@ -447,9 +475,10 @@ function cut(from,to){
 }
 function loopShow(){
   $('loopTxt').textContent={off:'LOOP',armed:'WAIT',rec:'REC',closing:'END..',play:'PLAYING'}[loop.state];
+  $('editBtn').disabled=!loop.clip||['armed','rec','closing'].includes(loop.state);
   $('led').className=['armed','rec','closing'].includes(loop.state)?'rec':playing?'on':'';
 }
-function stopLoop(){loop.state='off';for(const n of loop.nodes){try{n.stop();}catch(e){}}loop.nodes=[];loopShow();}
+function stopLoop(){loop.state='off';loop.swap=null;for(const n of loop.nodes){try{n.stop();}catch(e){}}loop.nodes=[];loopShow();}
 function barLine(){const len=P[$('feel').value].n,six=loop.state==='closing'?loop.six:15/Math.min(200,Math.max(50,+$('bpm').value||100));return next+((len-step%len)%len)*six;}
 // count in: band stopped = exactly 3 seconds; band playing = first bar line at least 2 seconds away
 function countIn(){
@@ -519,8 +548,9 @@ function finishLoop(end){
   // chord detection trails your strum, so move the chord chart earlier
   const shift=Math.min(loop.chart.length-1,Math.round(0.2/loop.six));
   loop.chart=loop.chart.slice(shift).concat(loop.chart.slice(-1).flatMap(c=>Array(shift).fill(c)));
+  loop.chart=tidy(loop.chart);
   if(recPart){const part=recPart;loop.state='off';loopShow();keepTake(part,end);return;}
-  loop.state='play';loop.pos=0;loopShow();
+  loop.state='play';loop.pos=0;loop.clip=loop.swap=null;loop.origin=end;loop.win=[0,loop.chart.length];loopShow();
   const start=(buf,when,offset,repeat)=>{const n=ctx.createBufferSource();n.buffer=buf;n.loop=repeat;n.connect(bus.loop);n.start(when,offset);loop.nodes.push(n);};
   // the opening is already on tape; the rest is ready just after the last bar ends
   start(cut(t0+late,t0+late+first),end,0,false);
@@ -528,6 +558,7 @@ function finishLoop(end){
   setTimeout(()=>{if(loop.state!=='play'||loop.id!==mine)return;
     const buf=cut(t0+late,t0+len+late);if($('smart').checked)fillGap(buf.getChannelData(0),P[$('feel').value].n*loop.six*buf.sampleRate,loop.chart,P[$('feel').value].n);
     const when=Math.max(end+first,ctx.currentTime+0.02);start(buf,when,(when-end)%len,true);
+    loop.clip={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,six:loop.six,len:P[$('feel').value].n,feel:$('feel').value,chart:loop.chart,grooves:loop.grooves,from:0,to:loop.chart.length};loopShow();
   },Math.max(0,(end+late-ctx.currentTime)*1000+120));
 }
 // runs on every 16th note
@@ -541,6 +572,7 @@ function grooveFrom(end,len,six){
   return [...steps].sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]).sort((a,b)=>a-b);
 }
 function loopStep(t,i,len,six){
+  if(i===0&&loop.state==='play'&&loop.swap)swapLoop(t);
   if(i===0){
     const learned=grooveFrom(t,len,six);
     if((loop.state==='rec'||loop.state==='closing')&&loop.chart.length)loop.grooves.push(learned);
@@ -564,7 +596,7 @@ let song={on:false,parts:[{id:1,name:'Verse',chords:'D C G D',style:''},{id:2,na
 try{const x=JSON.parse(localStorage.getItem('followband.song'));if(x&&x.parts&&x.seq)song=x;}catch(e){}
 const save=()=>{try{localStorage.setItem('followband.song',JSON.stringify(song));}catch(e){}};
 let recPart=null,base=null;const takes={};
-const songActive=()=>song.on&&!recPart;
+const songActive=()=>song.on&&!recPart&&!ed;
 const MIX=['vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
 function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];$('pad').checked=!!m.pad;}
@@ -665,7 +697,7 @@ function drawSong(){
     const rec=el('button',{textContent:take?'Re-record loop':'Record loop',onclick:()=>recordPart(part)});
     const keep=el('button',{textContent:'Use current sound',onclick:()=>{part.mix=snap();part.style=part.mix.feel;save();drawSong();$('songMsg').textContent='Saved the current style, volumes and instruments to '+part.name+'.';}});
     const info=el('div',{className:'wide',textContent:(part.mix?'Own sound: '+(part.style||part.mix.feel):'Uses main screen sound')+(take?' | '+take.bars+'-bar loop at '+take.bpm+' BPM':'')});
-    const extra=take?[el('label',{},el('input',{type:'checkbox',checked:take.play,onchange:async e=>{take.play=e.target.checked;const {buf,...rec}=take;try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(x){}}}),' Play my guitar'),
+    const extra=take?[el('button',{className:'wide',textContent:'Edit loop: trim and fix chords',onclick:()=>openEdit(takeClip(part),part)}),el('label',{},el('input',{type:'checkbox',checked:take.play,onchange:async e=>{take.play=e.target.checked;const {buf,...rec}=take;try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(x){}}}),' Play my guitar'),
       el('button',{textContent:'Erase loop',onclick:async()=>{delete takes[part.id];try{await db('readwrite',s=>s.delete('take_'+part.id));}catch(x){}drawSong();}})]:[];
     return el('div',{className:'part'},name,del,chords,style,bad,rec,keep,...extra,info);
   }));
@@ -685,6 +717,185 @@ function clickIn(at){
   const beat=60/Math.min(200,Math.max(50,+$('bpm').value||100));
   for(let k=1;k*beat<=2.95;k++){const o=ctx.createOscillator(),g=ctx.createGain(),t=at-k*beat;o.frequency.value=1200;
     g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.06);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.07);loop.nodes.push(o);}
+}
+// ---- Loop editor. A clip is a whole recording plus the part of it that plays:
+// {data, rate, six, len (16ths in a bar), feel, chart (one chord per 16th), grooves (one per bar), from, to (16ths)}.
+// Trimming only moves from and to, so the cut bars can always be dragged back.
+let ed=null;
+const chordName=c=>c&&c.root!==null?NAMES[c.root%12]+c.type:'?';
+const sameChord=(a,b)=>chordName(a)===chordName(b);
+function runsOf(chart){const out=[];chart.forEach((c,i)=>{const r=out[out.length-1];if(r&&sameChord(r.c,c))r.b=i+1;else out.push({c,a:i,b:i+1});});return out;}
+// before the first chord is heard there is nothing to play, so use the first one that was
+function fillStart(chart){const first=chart.find(c=>c.root!==null);let was=first;return first?chart.map(c=>was=c.root===null?was:c):chart;}
+// a chord held for less than a beat is nearly always a misread: give its time to the chord before it
+function tidy(chart){
+  const c=fillStart(chart),even=c.map((x,i)=>c[Math.min(c.length-1,i|1)]),runs=[];
+  let owed=0;
+  for(const r of runsOf(even)){const n=r.b-r.a,p=runs[runs.length-1];
+    if(p&&(n<4||sameChord(p.c,r.c)))p.n+=n;else if(n<4)owed+=n;else{runs.push({c:r.c,n:n+owed});owed=0;}}
+  return runs.length?runs.flatMap(r=>Array(r.n).fill(r.c)):even;
+}
+function clipAudio(c){
+  const per=c.data.length/c.chart.length,d=c.data.slice(Math.round(c.from*per),Math.round(c.to*per)),f=Math.min(d.length>>1,Math.round(c.rate*0.008));
+  if(c.from>0||c.to<c.chart.length)for(let i=0;i<f;i++){d[i]*=i/f;d[d.length-1-i]*=i/f;}
+  return d;
+}
+// strum accents for the bars that play, which may not start on one of the recorded bar lines
+function clipGrooves(c){
+  const out=[];
+  for(let a=c.from;a<c.to;a+=c.len){const hits=new Set([0]);let any=false;
+    for(let i=0;i<c.len;i++){const g=c.grooves[Math.floor((a+i)/c.len)];if(g){any=true;if(g.includes((a+i)%c.len))hits.add(i);}}
+    out.push(any?[...hits].sort((x,y)=>x-y):null);}
+  return out;
+}
+// changes over to the edited loop exactly on a bar line
+function swapLoop(t){
+  const c=loop.swap,d=clipAudio(c),buf=ctx.createBuffer(1,d.length,c.rate),n=ctx.createBufferSource();
+  for(const x of loop.nodes){try{x.stop(t);}catch(e){}}
+  buf.getChannelData(0).set(d);n.buffer=buf;n.loop=true;n.connect(bus.loop);n.start(t);loop.nodes=[n];
+  loop.chart=c.chart.slice(c.from,c.to);loop.grooves=clipGrooves(c);loop.win=[c.from,c.to];loop.origin=t;loop.pos=0;loop.swap=null;
+}
+// a loop recorded into a song part, with the chords as they are typed there
+const chordWords=text=>text.trim().split(/[\s|]+/).filter(w=>barsOf(w).length);
+function takeClip(part){
+  const t=takes[part.id],six=15/t.bpm,len=Math.round(t.data.length/t.rate/six/t.bars),full=t.full,size=t.bars*len,from=full?full.from:0;
+  const chart=full?full.chart.slice():Array(size).fill({root:null,type:''}),typed=barsOf(part.chords);
+  if(typed.length)for(let i=0;i<size;i++){const b=typed[Math.floor(i/len)%typed.length],c=b[Math.floor(i%len*b.length/len)];chart[from+i]={root:c.root,type:c.type};}
+  return {data:full?full.data:t.data,rate:t.rate,six,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),chart,grooves:full?full.grooves:t.grooves,from,to:from+size};
+}
+// one bar as text, with as few commas as say it exactly
+function barText(bar){
+  for(let k=1;k<=bar.length;k++){if(bar.length%k)continue;const size=bar.length/k;
+    if(bar.every((c,i)=>sameChord(c,bar[i-i%size])))return [...Array(k).keys()].map(j=>chordName(bar[j*size])).join(',');}
+}
+async function saveTake(){
+  const {clip:c,part,trimmed}=ed,old=takes[part.id],bars=(c.to-c.from)/c.len,chart=fillStart(c.chart),words=[];
+  if(chart[0].root!==null)for(let a=c.from;a<c.to;a+=c.len)words.push(barText(chart.slice(a,a+c.len)));
+  if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
+  const d=clipAudio(c),rec={data:d,rate:c.rate,bpm:old.bpm,grooves:clipGrooves(c),bars,play:old.play};
+  if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,chart,grooves:c.grooves,from:c.from,to:c.to};
+  const buf=ctx.createBuffer(1,d.length,c.rate);buf.getChannelData(0).set(d);
+  takes[part.id]={...rec,buf};part.chords=words.join(' ');save();drawSong();
+  $('songMsg').textContent=(part.name||'Part')+' updated: '+bars+' bars.';
+  try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){$('songMsg').textContent='Updated for now, but this device could not save the loop. It will be back to the old one next time.';}
+}
+const PAD=24;
+function openEdit(clip,part){
+  if(!clip)return;
+  if(playing&&(part||songActive()))toggle();
+  ed={clip,part,sel:null,undo:[],zoom:1,before:null,trimmed:false,drag:null,beat:/6\/8/.test(clip.feel)?6:4};
+  if(part){ed.before={...snap(),bpm:$('bpm').value};apply(part.mix);}
+  $('edTitle').textContent=part?'Edit '+(part.name||'part'):'Edit loop';
+  $('edit').hidden=false;$('edit').scrollTop=0;edDraw();$('edScroll').scrollLeft=Math.max(0,edX(clip.from)-PAD);requestAnimationFrame(edTick);
+}
+function closeEdit(){
+  if(playing&&(ed.part||song.on))toggle();
+  if(ed.before){apply(ed.before);$('bpm').value=ed.before.bpm;}
+  if(ed.part&&ed.undo.length)saveTake();
+  ed=null;$('edit').hidden=true;loopShow();
+}
+function edPlay(){
+  const on=playing&&loop.state==='play',c=ed.clip;
+  if(playing)toggle();
+  if(!on){
+    if(P[$('feel').value].n!==c.len)$('feel').value=c.feel;
+    $('bpm').value=Math.round(150/c.six)/10;toggle();loop.state='play';loop.six=c.six;loop.swap=c;loopShow();
+  }
+  edDraw(true);
+}
+// makes what you hear match the screen: chords at once, trims from the next bar line
+function edSync(){
+  const c=ed.clip;if(!playing||loop.state!=='play')return;
+  if(!loop.swap&&loop.win[0]===c.from&&loop.win[1]===c.to)loop.chart=c.chart.slice(c.from,c.to);else loop.swap=c;
+}
+const edMark=()=>{const c=ed.clip;ed.undo.push({chart:c.chart.slice(),from:c.from,to:c.to,sel:ed.sel,trimmed:ed.trimmed});};
+const edX=step=>PAD+step*ed.w;
+function edDraw(keepWave){
+  const c=ed.clip,N=c.chart.length;
+  if(!keepWave){
+    const view=$('edScroll').clientWidth-PAD*2,bars=N/c.len;ed.min=Math.min(1,view/bars/76);
+    ed.w=Math.max(76,view/bars)*ed.zoom/c.len;
+    const wide=N*ed.w,cv=$('edWave'),dpr=Math.min(2,devicePixelRatio||1,16000/wide);$('edIn').style.width=wide+PAD*2+'px';
+    cv.style.left=PAD+'px';cv.style.width=wide+'px';cv.width=Math.round(wide*dpr);cv.height=100*dpr;
+    const g=cv.getContext('2d'),W=cv.width,H=cv.height,per=c.data.length/W;let top=0.01;for(const x of c.data)top=Math.max(top,Math.abs(x));
+    for(let s=0;s<=N;s+=ed.beat){g.fillStyle=s%c.len?'#4a1518':'#a04045';g.fillRect(Math.min(W-1,Math.round(s*ed.w*dpr)),0,1,H);}
+    g.fillStyle='#ff5a5f';
+    for(let x=0;x<W;x++){let hi=0;for(let i=Math.floor(x*per),e=Math.min(c.data.length,Math.ceil((x+1)*per));i<e;i++)hi=Math.max(hi,Math.abs(c.data[i]));
+      const h=Math.max(1,Math.sqrt(hi/top)*H*0.94);g.fillRect(x,(H-h)/2,1,h);}
+  }
+  const bars=(c.to-c.from)/c.len,all=Math.floor(N/c.len);
+  $('edInfo').textContent=bars+(bars===1?' bar':' bars')+(c.to-c.from<N?' of '+all+' recorded':'')+' at '+Math.round(15/c.six)+' BPM';
+  $('edBars').replaceChildren(...Array.from({length:bars},(_,b)=>{const x=el('span',{textContent:b+1});x.style.left=edX(c.from+b*c.len)+'px';return x;}));
+  ed.runs=runsOf(c.chart).map(r=>{
+    const b=el('button',{textContent:chordName(r.c),className:r.b<=c.from||r.a>=c.to?'out':'',onclick:()=>{ed.sel=[r.a,r.b];ed.fixed=null;edDraw(true);}});
+    b.style.left=edX(r.a)+1+'px';b.style.width=(r.b-r.a)*ed.w-2+'px';if((r.b-r.a)*ed.w<34)b.style.fontSize='11px';return {...r,node:b};});
+  $('edChords').replaceChildren(...ed.runs.map(r=>r.node));
+  $('edCutA').style.left='0';$('edCutA').style.width=edX(c.from)+'px';$('edCutB').style.left=edX(c.to)+'px';$('edCutB').style.right='0';
+  $('edA').style.left=edX(c.from)+'px';$('edB').style.left=edX(c.to)+'px';
+  for(const [id,v] of [['edA',c.from],['edB',c.to]]){$(id).setAttribute('aria-valuemin',0);$(id).setAttribute('aria-valuemax',all);$(id).setAttribute('aria-valuenow',+(v/c.len).toFixed(2));}
+  $('edUndo').disabled=!ed.undo.length;$('edL').disabled=c.from<2;$('edR').disabled=c.to>N-2;
+  $('edOut').disabled=ed.zoom<=ed.min;$('edZoom').disabled=ed.zoom>=4;
+  $('edPlay').textContent=playing&&loop.state==='play'?'Stop':'Play';
+  const s=ed.sel;$('edPick').hidden=$('edFix').hidden=!s;$('edHelp').hidden=!!s;if(!s)return;
+  const now=c.chart[s[0]],beats=+((s[1]-s[0])/ed.beat).toFixed(2);
+  $('edPick').style.left=edX(s[0])-1+'px';$('edPick').style.width=(s[1]-s[0])*ed.w+2+'px';
+  $('edSay').textContent=chordName(now)+' for '+beats+(beats===1?' beat':' beats')+'. What should it be?';
+  $('edRoots').replaceChildren(...NAMES.map((n,i)=>el('button',{textContent:n[1]?n+'/'+NAMES[i+1]+'b':n,className:now.root!==null&&now.root%12===i?'sel':'',onclick:()=>edSet({root:40+(i+8)%12,type:now.root===null?'':now.type})})));
+  $('edTypes').replaceChildren(...[['','Major'],['m','Minor'],['7','7'],['maj7','maj7'],['m7','m7']].map(([v,n])=>el('button',{textContent:n,disabled:now.root===null,className:now.root!==null&&now.type===v?'sel':'',onclick:()=>edSet({root:now.root,type:v})})));
+  const f=ed.fixed,left=f?ed.runs.filter(r=>chordName(r.c)===f.from).length:0;
+  $('edAll').hidden=!left||f.from===chordName(now);if(left)$('edAll').textContent='Also change the other '+f.from+(left>1?' ('+left+' places)':'')+' to '+chordName(now);
+  $('edS0').disabled=s[0]<2;$('edS1').disabled=$('edE0').disabled=s[1]-s[0]<=2;$('edE1').disabled=s[1]>N-2;
+}
+function edSet(to){
+  const c=ed.clip,[a,b]=ed.sel,was=chordName(c.chart[a]);if(was===chordName(to))return;
+  edMark();c.chart=c.chart.map((x,i)=>i>=a&&i<b?to:x);
+  ed.fixed={from:ed.fixed&&ed.fixed.at===a?ed.fixed.from:was,at:a}; // picking the note and then minor is one correction
+  edSync();edDraw(true);
+}
+// moves where the selected chord starts or ends; a selection inside a longer chord just grows or shrinks
+function edEdge(end,by){
+  const c=ed.clip,[a,b]=ed.sel,now=c.chart[a],whole=(!a||!sameChord(c.chart[a-1],now))&&(b===c.chart.length||!sameChord(c.chart[b],now));
+  const next=end?[a,b+by]:[a+by,b],lo=end?Math.min(b,b+by):Math.min(a,a+by),grow=end?by>0:by<0,other=grow?now:end?c.chart[b]:c.chart[a-1];
+  if(whole&&other){edMark();c.chart=c.chart.map((x,i)=>i>=lo&&i<lo+2?other:x);
+    const r=runsOf(c.chart).find(r=>next[0]>=r.a&&next[0]<r.b);ed.sel=[r.a,r.b];edSync();}
+  else ed.sel=next;
+  ed.fixed=null;edDraw(true);
+}
+function edTrim(end,step){
+  const c=ed.clip,N=c.chart.length,bars=(x,room)=>Math.max(1,Math.min(Math.floor(room/c.len),Math.round(x/c.len)));
+  if(end)c.to=c.from+bars(step-c.from,N-c.from)*c.len;else c.from=c.to-bars(c.to-step,c.to)*c.len;
+}
+function edSlide(by){edMark();ed.clip.from+=by;ed.clip.to+=by;ed.trimmed=true;edSync();edDraw(true);}
+function edMove(){const d=ed.drag,box=$('edScroll').getBoundingClientRect();edTrim(d.end,(d.x-d.off-box.left+$('edScroll').scrollLeft-PAD)/ed.w);
+  if(ed.clip.from!==d.from||ed.clip.to!==d.to){d.from=ed.clip.from;d.to=ed.clip.to;edDraw(true);}}
+for(const id of ['edA','edB']){
+  const g=$(id),end=id==='edB';
+  g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);edMark();const c=ed.clip,r=g.getBoundingClientRect();ed.drag={end,x:e.clientX,off:e.clientX-r.left-22,from:c.from,to:c.to};};
+  g.onpointermove=e=>{if(ed&&ed.drag){ed.drag.x=e.clientX;edMove();}};
+  g.onpointerup=g.onpointercancel=()=>{if(!ed||!ed.drag)return;ed.drag=null;const u=ed.undo[ed.undo.length-1];
+    if(u.from===ed.clip.from&&u.to===ed.clip.to)ed.undo.pop();else{ed.trimmed=true;edSync();}edDraw(true);};
+  g.onkeydown=e=>{const by=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!by)return;e.preventDefault();const c=ed.clip,at=[c.from,c.to];edMark();edTrim(end,(end?c.to:c.from)+by*c.len);
+    if(at[0]===c.from&&at[1]===c.to)ed.undo.pop();else{ed.trimmed=true;edSync();}edDraw(true);};
+}
+$('edWave').onclick=e=>{const at=Math.floor(e.offsetX/ed.w/ed.beat)*ed.beat;ed.sel=[Math.max(0,Math.min(ed.clip.chart.length-ed.beat,at))];
+  const run=runsOf(ed.clip.chart).find(r=>ed.sel[0]>=r.a&&ed.sel[0]<r.b);ed.sel[1]=Math.max(ed.sel[0]+2,Math.min(run.b,ed.sel[0]+ed.beat));ed.fixed=null;edDraw(true);};
+function edZoomBy(k){const s=$('edScroll'),mid=(s.scrollLeft+s.clientWidth/2-PAD)/ed.w;ed.zoom=Math.max(ed.min,Math.min(4,ed.zoom*k));edDraw();s.scrollLeft=edX(mid)-s.clientWidth/2;}
+$('edZoom').onclick=()=>edZoomBy(2);$('edOut').onclick=()=>edZoomBy(0.5);
+$('edL').onclick=()=>edSlide(-2);$('edR').onclick=()=>edSlide(2);
+$('edS0').onclick=()=>edEdge(false,-2);$('edS1').onclick=()=>edEdge(false,2);$('edE0').onclick=()=>edEdge(true,-2);$('edE1').onclick=()=>edEdge(true,2);
+$('edAll').onclick=()=>{const c=ed.clip,to=c.chart[ed.sel[0]],from=ed.fixed.from;edMark();c.chart=c.chart.map(x=>chordName(x)===from?to:x);ed.fixed=null;
+  const r=runsOf(c.chart).find(r=>ed.sel[0]>=r.a&&ed.sel[0]<r.b);ed.sel=[r.a,r.b];edSync();edDraw(true);};
+$('edUndo').onclick=()=>{const u=ed.undo.pop();if(!u)return;Object.assign(ed.clip,{chart:u.chart,from:u.from,to:u.to});ed.sel=u.sel;ed.trimmed=u.trimmed;ed.fixed=null;edSync();edDraw(true);};
+$('edPlay').onclick=edPlay;$('edDone').onclick=closeEdit;$('editBtn').onclick=()=>openEdit(loop.clip);
+// the green line follows what you are hearing
+function edTick(){
+  if(!ed)return;requestAnimationFrame(edTick);
+  const s=$('edScroll'),box=s.getBoundingClientRect();
+  if(ed.drag){const x=ed.drag.x,by=x<box.left+30?-7:x>box.right-30?7:0;if(by){s.scrollLeft+=by;edMove();}}
+  const on=playing&&loop.state==='play'&&loop.win&&loop.origin!==undefined,t=on?(ctx.currentTime-(ctx.outputLatency||0)-loop.origin)/loop.six:-1,go=t>=0&&loop.chart.length>0&&loop.nodes.length>0;
+  $('edHead').hidden=!go;let at=-1;
+  if(go){at=loop.win[0]+t%(loop.win[1]-loop.win[0]);$('edHead').style.left=edX(at)+'px';}
+  for(const r of ed.runs)r.node.classList.toggle('now',at>=r.a&&at<r.b);
 }
 let barNo=-1,fillPat=null,fillLen=0,crashDue=false,nudge=false,drift=0;
 function schedule(){
@@ -754,7 +965,7 @@ $('go').onclick=toggle;$('loop').onclick=pressLoop;$('skip').onclick=pressSkip;$
 $('songBtn').onclick=()=>{drawSong();$('songSheet').hidden=false;};$('songClose').onclick=()=>{$('songSheet').hidden=true;};
 $('songOn').onchange=e=>{if(playing)toggle();stopLoop();song.on=e.target.checked;save();};
 $('addPart').onclick=()=>{song.parts.push({id:Date.now(),name:'Part '+(song.parts.length+1),chords:'',style:''});save();drawSong();};$('tap').onclick=tap;$('fill').onclick=()=>fillReq=true;
-addEventListener('keydown',e=>{if(e.repeat||(e.target.matches&&e.target.matches('input,select,textarea')))return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;else if(k==='l')pressLoop();else if(k==='n')pressSkip();else if(k==='r')pressRep();});
+addEventListener('keydown',e=>{if(e.repeat||(e.target.matches&&e.target.matches('input,select,textarea')))return;const k=e.key.toLowerCase();if(ed){if(k===' '){e.preventDefault();edPlay();}return;}if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;else if(k==='l')pressLoop();else if(k==='n')pressSkip();else if(k==='r')pressRep();});
 document.querySelectorAll('button').forEach(b=>b.addEventListener('mouseup',()=>b.blur()));
 </script><script>
 // Knobs: drag up or down. Each one drives a normal input.
