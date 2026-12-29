@@ -164,6 +164,8 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <label class="item">Strings pad<input type="checkbox" id="pad"></label>
 <label class="item">Key<select id="key"><option value="-1">Any</option></select></label>
 <label class="item">Tidy loops<input type="checkbox" id="smart" checked></label>
+<label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
+<p>Natural keeps the sound of your own amp, or an acoustic. The amp settings are for an electric plugged straight in.</p>
 <label class="item">Guitar input<select id="dev"><option>Turn on first</option></select></label>
 <label class="item">Noise gate<input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" class="bar"></label><p id="inTxt">Raise the gate if the band reacts to noise. Lower it if soft playing is missed.</p>
 <button class="item" id="teach">Teach the bass your taste<small>Open</small></button>
@@ -382,8 +384,28 @@ function mixer(){
   const quarter=ctx.createGain();quarter.gain.value=0.25;warm.curve=curve;bus.drums.disconnect();bus.drums.connect(quarter).connect(warm).connect(lim);
   roomSend=ctx.createGain();roomSend.gain.value=0.2;warm.connect(roomSend).connect(room);
   const bassSend=ctx.createGain();bassSend.gain.value=0.04;bus.bass.connect(bassSend).connect(room);
+  loopIn=ctx.createGain();loopRoom=ctx.createGain();bus.loop.connect(loopRoom).connect(room);setTone();
 }
-let roomSend=null;
+let roomSend=null,loopIn=null,loopRoom=null;
+// ---- Loop tone: what the recorded guitar goes through on its way to the Loop volume. Filters are [type, Hz, dB or Q].
+// Natural leaves the guitar's own amp alone: only rumble comes out, with a lighter hand on the levels.
+const TONES={
+  raw:{room:0,out:1,post:[]},
+  natural:{room:0.08,out:0.87,squeeze:0.3,post:[['highpass',65,0.7]]},
+  clean:{room:0.2,out:0.73,late:0.004,drive:1.6,pre:[['highpass',85,0.7]],post:[['lowshelf',130,1.5],['peaking',450,-4],['peaking',2600,4],['lowpass',5200,0.54],['lowpass',5200,1.3]]},
+  drive:{room:0.16,out:0.42,late:0.004,drive:9,lean:0.25,pre:[['highpass',150,0.7],['peaking',800,3]],post:[['highpass',75,0.7],['peaking',130,2.5],['peaking',2200,3.5],['lowpass',4500,0.54],['lowpass',4500,1.3]]}};
+const tone=()=>TONES[$('tone').value]?$('tone').value:'natural';
+function toneChain(c,from,to,T){
+  let at=from;const add=n=>{at.connect(n);at=n;},eq=list=>{for(const [type,f,x] of list||[]){const n=c.createBiquadFilter();n.type=type;n.frequency.value=f;
+    if(type==='highpass'||type==='lowpass')n.Q.value=20*Math.log10(x);else n.gain.value=x;add(n);}}; // these two take their Q in decibels
+  eq(T.pre);
+  if(T.drive){ // its 4x oversampling delays the sound by T.late, which playLoop makes up for
+    const n=c.createWaveShaper(),curve=new Float32Array(4097),b=T.lean||0,f=x=>Math.tanh(T.drive*x+b)-Math.tanh(b),k=T.drive*(1-Math.tanh(b)**2);
+    for(let i=0;i<4097;i++)curve[i]=f(i/2048-1)/Math.sqrt(k); // the more it is driven, the more it evens out
+    n.curve=curve;n.oversample='4x';add(n);if(b)eq([['highpass',20,0.7]]);}
+  eq(T.post);const g=c.createGain();g.gain.value=T.out;add(g);at.connect(to);
+}
+function setTone(){const T=TONES[tone()];loopIn.disconnect();toneChain(ctx,loopIn,bus.loop,T);loopRoom.gain.value=T.room;}
 const FONT='https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/',KIT='https://tonejs.github.io/audio/drum-samples/acoustic-kit/';
 const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 async function get(url){const r=await fetch(url);if(!r.ok)throw 0;return ctx.decodeAudioData(await r.arrayBuffer());}
@@ -473,6 +495,8 @@ async function open(id){
   src=ctx.createMediaStreamSource(stream);// look at input 1 and input 2 separately
   const split=ctx.createChannelSplitter(2);src.connect(split);split.connect(an,0);split.connect(an2,1);
   if(startTape.node)startTape.node.disconnect();startTape();
+  const rate=stream.getAudioTracks()[0].getSettings().sampleRate||ctx.sampleRate;
+  if(Math.min(rate,ctx.sampleRate)<32000)$('msg').textContent='This input is phone-call quality. Bluetooth does that: use a cable or the built-in mic.';
 }
 $('on').onclick=async()=>{
   try{
@@ -490,7 +514,7 @@ $('dev').onchange=()=>open($('dev').value);
 function listen(){
   const read=x=>{const d=x.data||(x.data=new Float32Array(x.fftSize));x.getFloatTimeDomainData(d);let s=0;for(const v of d)s+=v*v;return {d,rms:Math.sqrt(s/d.length)};};
   const one=read(an),two=read(an2),use=two.rms>one.rms?two:one,b=use.d,rms=use.rms;
-  if(rms>+$('gate').value)channel=use===two?1:0;
+  if(rms>+$('gate').value&&Math.max(one.rms,two.rms)>1.4*Math.min(one.rms,two.rms))channel=use===two?1:0; // near-equal inputs must not flip back and forth in the recording
   // if no chord has been named for a few seconds, show what is coming in
   if(songActive()&&playing)$('msg').textContent='';
   else if(stream&&ctx.currentTime-seen>3){
@@ -694,18 +718,98 @@ async function loadTape(){
   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
   try{await ctx.audioWorklet.addModule(url);tapeReady=true;}catch(e){}URL.revokeObjectURL(url);
 }
-// copy of the tape between two clock times
-function cut(from,to){
-  const sr=ctx.sampleRate,a=head-Math.round((headTime-from)*sr),n=Math.round((to-from)*sr),buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
-  for(let i=0;i<n;i++){const k=a+i;d[i]=k>=0&&k<head?tape[k%tape.length]:0;}
-  const f=Math.min(n>>1,Math.round(sr*0.008));for(let i=0;i<f;i++){d[i]*=i/f;d[n-1-i]*=i/f;}
-  return buf;
+// copy of the tape between two clock times; anything not recorded yet is silent
+function grab(from,to){
+  const sr=ctx.sampleRate,a=head-Math.round((headTime-from)*sr),d=new Float32Array(Math.max(0,Math.round((to-from)*sr)));
+  for(let i=0;i<d.length;i++){const k=a+i;d[i]=k>=0&&k<head&&k>=head-tape.length?tape[k%tape.length]:0;}
+  return d;
 }
+// ---- Loop sound. A clip keeps a little of the recording from before (pre) and after (post) it, to make the seam from.
+const PRE=0.1,RING=0.8,LEAD=0.02;
+// where the first new strum starts between two samples, or null
+function pickIn(at,a,b,rate,loud){
+  const hop=Math.round(rate*0.004),was=[];
+  for(let i=a-hop*6;i+hop<=b;i+=hop){
+    let e=0;for(let k=i;k<i+hop;k++){const x=at(k)-at(k-1);e+=x*x;}e=Math.sqrt(e/hop);
+    if(i>=a&&e>loud*0.35&&e>2.2*Math.max(...was.slice(-5,-1)))return i;
+    was.push(e);
+  }
+  return null;
+}
+// The part of a clip that plays, joined end to start the way a guitar would do it: the last chord rings on until the
+// next strum stops it, and a strum that came in just ahead of the beat keeps its attack.
+function seam(c){
+  const N=c.data.length,per=c.chart?N/c.chart.length:1,a=c.chart?Math.round((c.from||0)*per):0,b=c.chart?Math.round(c.to*per):N,rate=c.rate,n=b-a;
+  const pre=c.pre||[],post=c.post||[],at=i=>(i<0?pre[pre.length+i]:i<N?c.data[i]:post[i-N])||0,d=c.data.slice(a,b),sec=x=>Math.round(x*rate);
+  if(n<sec(0.3))return d;
+  let bright=0;for(let i=1;i<n;i++){const x=d[i]-d[i-1];bright+=x*x;}bright=Math.sqrt(bright/n);
+  const early=pickIn(at,a-sec(0.08),a,rate,bright),first=early===null?pickIn(at,a,a+sec(RING),rate,bright):early;
+  // the start fades in just ahead of its first strum
+  const s0=early===null?sec(0.025):Math.min(sec(PRE),a-early+sec(0.01)),up=Math.min(s0,sec(0.008));
+  // the end fades out by the next strum in the recording, or soon after the loop's own first strum
+  const next=pickIn(at,b-sec(0.08),b+sec(RING),rate,bright);
+  let end=next===null?sec(RING):next-b-sec(0.002);if(first!==null)end=Math.min(end,Math.max(0,first-a)+sec(0.05));
+  const down=Math.max(sec(0.012),Math.min(sec(0.4),end)),from=end-down;
+  for(let i=Math.min(0,from);i<Math.min(end,n);i++){ // i counts from the seam
+    const g=i<from?1:i>=end?0:0.5+0.5*Math.cos(Math.PI*(i-from)/down);
+    if(i<0)d[n+i]*=g;else d[i]+=at(b+i)*g;
+  }
+  for(let i=end;i<0;i++)d[n+i]=0;
+  for(let i=-s0;i<0;i++)d[n+i]+=at(a+i)*Math.min(1,(i+s0)/up);
+  return d;
+}
+// how loud the playing is, leaving out the gaps
+function loudness(d,rate){
+  const hop=Math.round(rate*0.02),all=[];
+  for(let i=0;i+hop<=d.length;i+=hop){let e=0;for(let k=i;k<i+hop;k+=3)e+=d[k]*d[k];all.push(Math.sqrt(e*3/hop));}
+  return all.sort((x,y)=>x-y)[Math.floor(all.length*0.8)]||0;
+}
+// Brings every loop to the same level and evens out loud and soft strums. It runs round the loop, so the seam can't pump.
+function even(d,rate,loud,squeeze=TONES[tone()].squeeze||0.55){
+  if(loud<0.0005)return d;
+  const hop=Math.round(rate*0.005),n=Math.ceil(d.length/hop),level=[],peak=[],gain=new Float32Array(n),lift=Math.min(8,Math.max(0.25,0.16/loud)),hush=+$('gate').value*0.6;
+  for(let j=0;j<n;j++){let e=0,p=0,m=0;for(let k=j*hop;k<Math.min(d.length,(j+1)*hop);k++){const x=Math.abs(d[k]);e+=x*x;m++;if(x>p)p=x;}level.push(Math.sqrt(e/m));peak.push(p);}
+  const rise=1-Math.exp(-0.005/0.012),fall=1-Math.exp(-0.005/0.18);let follow=level[n-1],soft=1;
+  for(let j=-Math.min(n,200);j<n;j++){const k=(j+n)%n,x=Math.max(level[k],level[(k+1)%n]);follow+=(x-follow)*(x>follow?rise:fall);
+    const over=follow/(loud*0.7),quiet=x<hush?Math.max(0.3,x/hush):1;soft+=(quiet-soft)*(quiet>soft?0.6:0.04); // hiss between strums sinks slowly, strums come back at once
+    if(j>=0)gain[k]=lift*soft*(over>1?Math.pow(over,-squeeze):1);}
+  for(let j=0;j<n;j++)for(const k of [(j+n-1)%n,j,(j+1)%n])if(peak[k]*gain[j]>0.95)gain[j]=0.95/peak[k];
+  const out=new Float32Array(d.length);
+  for(let j=0;j<n;j++){const g=gain[j],by=(gain[(j+1)%n]-g)/hop;for(let i=0,k=j*hop;i<hop&&k<d.length;i++,k++)out[k]=d[k]*(g+by*i);}
+  return out;
+}
+// the finished sound of a clip, kept until the clip or tone changes
+let made={};
+function loopSound(c){
+  const key=[c.from,c.to,tone()==='raw',TONES[tone()].squeeze,$('gate').value].join();if(made.data===c.data&&made.key===key)return made.buf;
+  let d=seam(c);if(tone()!=='raw')d=even(d,c.rate,loudness(d,c.rate));
+  const buf=toBuffer(d,c.rate);made={data:c.data,key,buf};return buf;
+}
+function toBuffer(d,rate){const buf=ctx.createBuffer(1,d.length,rate);buf.getChannelData(0).set(d);return buf;}
+const takeSound=t=>loopSound({data:t.data,rate:t.rate,pre:t.pre,post:t.post});
+// plays a loop so its first beat lands on t. It fades in from just before, because strums often start a hair early.
+function playLoop(buf,t,repeat=true,offset=0,fade=LEAD){
+  const n=ctx.createBufferSource(),g=n.env=ctx.createGain(),lead=Math.min(fade,Math.max(0,t-ctx.currentTime)),len=buf.duration;offset+=TONES[tone()].late||0;
+  n.buffer=buf;n.loop=repeat;n.connect(g).connect(loopIn);g.gain.setValueAtTime(0,t-lead);g.gain.linearRampToValueAtTime(1,t+(lead?0:0.004));
+  n.start(t-lead,repeat?((offset-lead)%len+len)%len:Math.max(0,offset-lead));loop.nodes.push(n);return n;
+}
+// fades out by time t instead of stopping dead
+function endNode(n,t=0){
+  const now=ctx.currentTime;t=Math.max(t,now+0.012);
+  try{if(n.env){const g=n.env.gain;g.setValueAtTime(1,Math.max(now,t-LEAD));g.linearRampToValueAtTime(0,t);}n.stop(n.env?t:0);}catch(e){}
+}
+$('tone').value='natural';try{const x=localStorage.getItem('followband.tone');if(TONES[x])$('tone').value=x;}catch(e){}
+$('tone').onchange=()=>{
+  try{localStorage.setItem('followband.tone',tone());}catch(e){}
+  if(!bus.loop)return;setTone();
+  for(const k in takes)takes[k].buf=takeSound(takes[k]);
+  if(playing&&loop.state==='play'&&!loop.swap&&loop.now){loop.swap=loop.now;}
+};
 function loopShow(){
   $('loopTxt').textContent={off:'LOOP',armed:'WAIT',rec:'REC',closing:'WAIT',play:'LOOP'}[loop.state];
   if(page==='loop'&&!ed&&clipReady())openEdit(loop.clip); // a loop that just finished opens on the Loop page
 }
-function stopLoop(){loop.state='off';loop.swap=null;for(const n of loop.nodes){try{n.stop();}catch(e){}}loop.nodes=[];loopShow();}
+function stopLoop(){loop.state='off';loop.swap=null;for(const n of loop.nodes)endNode(n);loop.nodes=[];loopShow();}
 function barLine(){const len=P[$('feel').value].n,six=loop.state==='closing'?loop.six:15/bpmNow();return next+((len-step%len)%len)*six;}
 // count in: band stopped = exactly 3 seconds; band playing = first bar line at least 2 seconds away
 function countIn(){
@@ -763,7 +867,7 @@ function fillGap(d,barLen,chart,steps){
 function trimLoop(t0,end,len,six){
   const bar=len*six,late=delay(),levels=[],struck=[];
   for(let b=0;b<Math.round((end-t0)/bar);b++){
-    const from=t0+b*bar,d=cut(from+late,Math.min(from+bar+late,ctx.currentTime)).getChannelData(0);
+    const from=t0+b*bar,d=grab(from+late,Math.min(from+bar+late,ctx.currentTime));
     let s=0;for(const x of d)s+=x*x;levels.push(Math.sqrt(s/d.length));
     struck.push(strums.some(x=>x.t>=from-six&&x.t<from+bar-2*six));
   }
@@ -772,23 +876,32 @@ function trimLoop(t0,end,len,six){
   return keep*bar;
 }
 function finishLoop(end){
-  const t0=loop.t0,late=delay(),len=trimLoop(t0,end,P[$('feel').value].n,loop.six),first=Math.min(0.5,len/2);
+  const t0=loop.t0,late=delay(),len=trimLoop(t0,end,P[$('feel').value].n,loop.six),first=Math.min(1.1,len*0.75);
   // chord detection trails your strum, so move the chord chart earlier
   const shift=Math.min(loop.chart.length-1,Math.round(0.2/loop.six));
   loop.chart=loop.chart.slice(shift).concat(loop.chart.slice(-1).flatMap(c=>Array(shift).fill(c)));
   loop.chart=tidy(loop.chart);
   if(recPart){const part=recPart;loop.state='off';loopShow();keepTake(part,end);return;}
   loop.state='play';loop.pos=0;loop.clip=loop.swap=null;loop.origin=end;loop.win=[0,loop.chart.length];loop.pace=1;loopShow();
-  const start=(buf,when,offset,repeat)=>{const n=ctx.createBufferSource();n.buffer=buf;n.loop=repeat;n.connect(bus.loop);n.start(when,offset);loop.nodes.push(n);};
-  // the opening is already on tape; the rest is ready just after the last bar ends
-  start(cut(t0+late,t0+late+first),end,0,false);
-  const mine=loop.id=(loop.id||0)+1;
+  // the opening is already on tape; the rest is ready once the last chord has rung a little past the end
+  const from=t0+late,rate=ctx.sampleRate,so=grab(from,from+len),lead=grab(from-LEAD,from+first+0.1);
+  loop.now=null;playLoop(toBuffer(tone()==='raw'?lead:even(lead,rate,loudness(so,rate)),rate),end,false,LEAD);
+  const mine=loop.id=(loop.id||0)+1,opening=loop.nodes[loop.nodes.length-1],n=P[$('feel').value].n;
   setTimeout(()=>{if(loop.state!=='play'||loop.id!==mine)return;
-    const buf=cut(t0+late,t0+len+late);if($('smart').checked)fillGap(buf.getChannelData(0),P[$('feel').value].n*loop.six*buf.sampleRate,loop.chart,P[$('feel').value].n);
-    const when=Math.max(end+first,ctx.currentTime+0.02);start(buf,when,(when-end)%len,true);
-    loop.clip={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,six:loop.six,len:P[$('feel').value].n,feel:$('feel').value,chart:loop.chart,grooves:loop.grooves,from:0,to:loop.chart.length,pace:1};loopShow();
-  },Math.max(0,(end+late-ctx.currentTime)*1000+120));
+    const c={...record(from,len,n*loop.six,loop.chart,n),six:loop.six,len:n,feel:$('feel').value,chart:loop.chart,grooves:loop.grooves,from:0,to:loop.chart.length,pace:1};
+    const buf=loopSound(c),when=Math.max(end+first,ctx.currentTime+0.05);
+    endNode(opening,when);playLoop(buf,when,true,when-end); // the same sound on both sides, so the crossfade can't be heard
+    loop.clip=loop.now=c;loopShow();if(hot(c.data))$('msg').textContent='That loop is distorting: it is coming in too loud. Turn down the gain on your interface and record again.';
+  },Math.max(0,(end+first-ctx.currentTime)*1000-250));
 }
+// the finished recording, with a little from either side of it
+function record(from,len,bar,chart,steps){
+  const rate=ctx.sampleRate,data=grab(from,from+len),pre=grab(from-PRE,from);let post=grab(from+len,from+len+RING);
+  if($('smart').checked&&fillGap(data,bar*rate,chart,steps))post=new Float32Array(0);
+  return {data,pre,post,rate};
+}
+// true when the input ran out of room: several samples in a row stuck at the very top, again and again
+function hot(d){let run=0,times=0;for(let i=0;i<d.length;i++){if(Math.abs(d[i])>0.985)run++;else{if(run>2)times++;run=0;}}return times>5;}
 // runs on every 16th note
 // the accented strums in the bar that just ended, as 16th-note positions for kick and bass
 let strums=[],groove=null,settled='',freed=0;
@@ -829,7 +942,7 @@ const MIX=['vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
 function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;}
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
-  if(x){const buf=ctx.createBuffer(1,x.data.length,x.rate);buf.getChannelData(0).set(x.data);takes[part.id]={...x,buf};}}catch(e){}}}
+  if(x)takes[part.id]={...x,buf:takeSound(x)};}catch(e){}}}
 async function recordPart(part){
   if(!ctx||!tape){$('songMsg').textContent='Turn the pedal on first: open Play and tap the screen.';return;}
   if(playing)toggle();
@@ -843,13 +956,12 @@ function keepTake(part,end){
   let last='';const name=c=>c&&c.root!==null?(last=chordName(moved(c,-capo()))):last;
   const text=[...Array(bars).keys()].map(b=>{const x=name(chart[b*len+Math.floor(len*0.3)]),y=name(chart[b*len+Math.floor(len*0.8)]);return x&&y&&x!==y?x+','+y:y||x;}).join(' ');
   const bpm=Math.round(150/six)/10,mix=snap();
-  later(end+late+0.15,async()=>{
-    const buf=cut(t0+late,t0+bars*len*six+late);if($('smart').checked)fillGap(buf.getChannelData(0),len*six*buf.sampleRate,chart,len);
-    const rec={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,bpm,grooves,bars,play:true};
+  later(end+late+0.3,async()=>{
+    const rec={...record(t0+late,bars*len*six,len*six,chart,len),bpm,grooves,bars,play:true},buf=takeSound(rec);
     takes[part.id]={...rec,buf};part.chords=text;part.mix=mix;save();
     try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){}
     if(playing)toggle();apply(base);recPart=null;show('song');
-    $('songMsg').textContent=(part.name||'Part')+' recorded: '+bars+' bars. Check the chords below.';
+    $('songMsg').textContent=(part.name||'Part')+' recorded: '+bars+' bars. '+(hot(rec.data)?'It is distorting: turn down the gain on your interface and record again.':'Check the chords below.');
   });
 }
 const run={sec:0,bar:0,rep:false,skip:false,cur:null,plan:[]};
@@ -884,10 +996,10 @@ function songBar(t){
   if(sec.take){
     $('bpm').value=Math.round(sec.take.bpm); // recorded audio only lines up at its own tempo
     if(sec.take.play&&run.bar%sec.take.bars===0){
-      if(run.audio){try{run.audio.stop(t);}catch(e){}}
-      const n=ctx.createBufferSource();n.buffer=sec.take.buf;n.connect(bus.loop);n.start(t);run.audio=n;loop.nodes.push(n);
+      if(run.audio)endNode(run.audio,t);
+      run.audio=playLoop(sec.take.buf,t);
     }
-  }else if(run.audio){try{run.audio.stop(t);}catch(e){}run.audio=null;}
+  }else if(run.audio){endNode(run.audio,t);run.audio=null;}
   run.cur=sec.bars[run.bar];
   run.six=sec.take?sec.take.six||15/sec.take.bpm:0;
   run.short=sec.take&&sec.take.steps&&run.bar%sec.take.bars===sec.take.bars-1?sec.take.steps%sec.take.len:0; // the last bar of a loop can be cut short
@@ -972,10 +1084,11 @@ function tidy(chart){
     if(p&&(n<4||sameChord(p.c,r.c)))p.n+=n;else if(n<4)owed+=n;else{runs.push({c:r.c,n:n+owed});owed=0;}}
   return runs.length?runs.flatMap(r=>Array(r.n).fill(r.c)):even;
 }
-function clipAudio(c){
-  const per=c.data.length/c.chart.length,d=c.data.slice(Math.round(c.from*per),Math.round(c.to*per)),f=Math.min(d.length>>1,Math.round(c.rate*0.008));
-  if(c.from>0||c.to<c.chart.length)for(let i=0;i<f;i++){d[i]*=i/f;d[d.length-1-i]*=i/f;}
-  return d;
+// only the part between the handles, with what lies either side of it kept for the seam
+function clipPart(c){
+  const N=c.data.length,per=N/c.chart.length,a=Math.round(c.from*per),b=Math.round(c.to*per),pre=c.pre||new Float32Array(0),post=c.post||new Float32Array(0);
+  const all=(from,to)=>{const d=new Float32Array(to-from);for(let i=from;i<to;i++)d[i-from]=(i<0?pre[pre.length+i]:i<N?c.data[i]:post[i-N])||0;return d;};
+  return {data:c.data.slice(a,b),pre:all(a-Math.round(PRE*c.rate),a),post:all(b,b+Math.round(RING*c.rate))};
 }
 const beatOf=c=>/6\/8/.test(c.feel)?6:4;
 // how many 16ths the band counts for the part that plays: exact on the grid, otherwise the nearest whole beat
@@ -989,16 +1102,16 @@ function played(c){
 }
 // changes over to the edited loop exactly on a bar line
 function swapLoop(t){
-  const c=loop.swap,part=played(c),d=clipAudio(c),buf=ctx.createBuffer(1,d.length,c.rate),n=ctx.createBufferSource();
-  for(const x of loop.nodes){try{x.stop(t);}catch(e){}}
-  buf.getChannelData(0).set(d);n.buffer=buf;n.loop=true;n.connect(bus.loop);n.start(t);loop.nodes=[n];
+  const c=loop.swap,part=played(c),buf=loopSound(c);
+  for(const x of loop.nodes)endNode(x,t);
+  loop.nodes=[];playLoop(buf,t);loop.now=c;
   loop.chart=part.chart;loop.grooves=part.grooves;loop.six=part.six;$('bpm').value=Math.round(15/part.six);loop.win=[c.from,c.to];loop.pace=c.pace;loop.origin=t;loop.pos=0;loop.swap=null;
 }
 // a loop recorded into a song part, with the chords as they are typed there
 const chordWords=text=>text.trim().split(/[\s|]+/).filter(w=>barsOf(w).length);
 function takeClip(part){
   const t=takes[part.id],now=t.six||15/t.bpm,len=t.len||Math.round(t.data.length/t.rate/now/t.bars),full=t.full,size=t.steps||t.bars*len,typed=barsOf(part.chords);
-  const c={data:full?full.data:t.data,rate:t.rate,six:full&&full.six||now,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),
+  const c={data:full?full.data:t.data,pre:(full||t).pre,post:(full||t).post,rate:t.rate,six:full&&full.six||now,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),
     chart:full?full.chart.slice():Array(size).fill({root:null,type:''}),grooves:full?full.grooves:t.grooves,from:full?full.from:0,to:full?full.to:size,pace:full&&full.pace||1};
   if(typed.length)c.chart.forEach((_,i)=>{const at=Math.floor((i+0.5-c.from)*size/(c.to-c.from));if(at<0||at>=size)return;
     const b=typed[Math.floor(at/len)%typed.length],x=b[Math.floor(at%len*b.length/len)];const y=moved(x,capo());c.chart[i]={root:y.root,type:y.type};});
@@ -1013,10 +1126,9 @@ async function saveTake(){
   const {clip:c,part,trimmed}=ed,old=takes[part.id],{steps,six,chart:heard,grooves}=played(c),bars=Math.ceil(steps/c.len),chart=fillStart(heard),words=[];
   if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>moved(chart[Math.min(a+i,steps-1)],-capo()))));
   if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
-  const d=clipAudio(c),rec={data:d,rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,play:old.play};
-  if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
-  const buf=ctx.createBuffer(1,d.length,c.rate);buf.getChannelData(0).set(d);
-  takes[part.id]={...rec,buf};part.chords=words.join(' ');save();drawSong();
+  const rec={...clipPart(c),rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,play:old.play};
+  if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,pre:c.pre,post:c.post,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
+  takes[part.id]={...rec,buf:takeSound(rec)};part.chords=words.join(' ');save();drawSong();
   $('songMsg').textContent=(part.name||'Part')+' updated: '+lengthText(steps,c)+'.';
   try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){$('songMsg').textContent='Updated for now, but this device could not save the loop. It will be back to the old one next time.';}
 }
@@ -1051,7 +1163,7 @@ function edPlay(){
 // makes what you hear match the screen: chords at once, trims from the next bar line
 function edSync(){
   const c=ed.clip;if(!playing||loop.state!=='play')return;
-  if(!loop.swap&&loop.win[0]===c.from&&loop.win[1]===c.to&&loop.pace===c.pace)loop.chart=played(c).chart;else loop.swap=c;
+  if(!loop.swap&&loop.win[0]===c.from&&loop.win[1]===c.to&&loop.pace===c.pace)loop.chart=played(c).chart;else{loop.swap=c;setTimeout(()=>{if(loop.swap===c&&!ed?.drag)loopSound(c);});} // made ready ahead of the bar line
 }
 const edMark=()=>ed.undo.push({clip:{...ed.clip},sel:ed.sel,trimmed:ed.trimmed});
 const edX=step=>PAD+step*ed.w;
@@ -1124,8 +1236,8 @@ function edFit(by){
 }
 // removes what is outside the handles; the sound that plays stays the same
 function edCut(){
-  const c=ed.clip,heard=playing&&loop.state==='play'&&!loop.swap,data=clipAudio(c),{steps,six,chart,grooves}=played(c);
-  edMark();Object.assign(c,{data,six,grooves,chart,from:0,to:steps,pace:1});ed.sel=null;ed.zoom=1;
+  const c=ed.clip,heard=playing&&loop.state==='play'&&!loop.swap,part=clipPart(c),{steps,six,chart,grooves}=played(c);
+  edMark();Object.assign(c,{...part,six,grooves,chart,from:0,to:steps,pace:1});ed.sel=null;ed.zoom=1;
   if(heard){loop.win=[0,steps];loop.pace=1;}
   edDraw();$('edScroll').scrollLeft=0;$('edInfo').textContent=lengthText(steps,c)+' left. Undo brings back the rest.';
 }
