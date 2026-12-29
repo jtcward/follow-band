@@ -64,7 +64,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 #sheet label{display:block;margin:12px 0}#sheet input,#sheet select{width:100%}#sheet select{height:40px}
 .page input:not([type]),#sheet select,.part select{border:1px solid #8a2a22;border-radius:6px;background:#2a0706;color:var(--soft);padding:0 8px;height:42px;width:100%}
 .part{border:1px solid #6a1f19;border-radius:8px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.part .wide{grid-column:1/-1}.part label{display:flex;gap:8px;align-items:center}.bad{color:var(--amber);grid-column:1/-1;font-size:14px}
-#adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li span{flex:1}#songMsg{color:var(--amber)}#songMsg:empty{display:none}
+#adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li div{flex-wrap:wrap}#seq li span{flex:1 0 60px;min-width:0;overflow-wrap:anywhere}#seq li button{padding:0 8px}#songMsg{color:var(--amber)}#songMsg:empty{display:none}
 .two{display:flex;gap:8px;margin:8px 0}.two button{flex:1}.page button.big{min-height:64px;font-size:28px}#tTitle{margin:0;font-weight:400;font-size:14px}
 /* loop page */
 #edit{padding-bottom:6px}#edTitle{margin:0;font:400 14px D14,monospace;overflow:hidden;text-overflow:ellipsis}#edInfo{margin:0;font-size:14px;white-space:nowrap;text-align:right}#edHead0{height:40px;margin-top:-6px}
@@ -84,6 +84,19 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 #edRoots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#edRoots button{padding:0!important;font-size:14px}#edSay{margin:0;color:var(--amber);flex:1}
 #edHelp{margin:6px 0;color:var(--dim)}
 #noLoop{height:100%;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:18px}
+/* song list and chord sheet */
+#pgWords{display:flex;flex-direction:column;gap:6px;padding:10px 0 8px;overflow:hidden}#pgWords>.row{padding:0 10px;gap:6px}
+#wTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;color:var(--red)}
+#wNow{min-height:20px;color:var(--amber);font-weight:700}#wSay{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wBar{color:var(--dim);white-space:nowrap}
+#wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px;border-block:1px solid #4a1512}#wIn{padding:10px 0 45cqh;color:#ffe3df;line-height:1.3}#pgWords{container-type:size}
+#wIn .ln{padding:1px 4px;border-radius:6px;cursor:pointer}#wIn .ln.on{background:#3c0f0b}#wIn .w{display:inline-block;vertical-align:bottom;white-space:pre}#wIn .c{display:inline-block;vertical-align:bottom;white-space:pre}
+#wIn .c b{display:block;color:var(--amber);font-weight:700;min-height:1.3em;padding-right:.35em}#wIn .c b.on{color:#120203;background:var(--green);border-radius:4px}
+#wIn .sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 4px;color:var(--red);font-weight:700;font-size:17px}#wIn .sec button{font-size:15px;font-weight:600}#wIn .out{opacity:.4}
+#wIn .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:var(--dim)}#wIn .gap{height:.6em}#wIn .gap+.gap,#wIn .sec+.gap{display:none}
+#wTools button,#wSpeed{flex:1;white-space:nowrap}#wTools #wMode{flex:2.2}#wSpeed{flex:1.5!important}#wLess,#wMore{flex:.8!important}
+#wSpeed,#pgSet select,#sFields select,#pgPaste textarea{border:1px solid #8a2a22;border-radius:6px;background:#2a0706;color:var(--soft);padding:0 6px;height:42px;min-width:0}
+#pgPaste textarea{width:100%;height:max(120px,45cqh);padding:8px;font:16px/1.35 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto;resize:none}#pgPaste{container-type:size}
+#pgSet .item span{flex:1;min-width:0}#pgSet .item em{display:block;font-style:normal;font-size:14px;color:var(--dim)}#pgSet .item.sel em{color:#120203}#pgSet select,#pgSet input{width:100%;margin:4px 0}
 /* the hardware */
 .controls{display:flex;flex-direction:column;gap:12px}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -131,7 +144,16 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <div id="edFix" hidden><div id="edRoots"></div><div class="edRow" id="edTypes"></div>
 <div class="edRow"><button id="edAll" hidden></button></div>
 <div class="edRow"><span>Starts</span><button id="edS0" aria-label="Chord starts earlier">&#9664;</button><button id="edS1" aria-label="Chord starts later">&#9654;</button><span>Ends</span><button id="edE0" aria-label="Chord ends earlier">&#9664;</button><button id="edE1" aria-label="Chord ends later">&#9654;</button></div></div></div>
+<div id="pgSet" class="page" hidden></div>
+<div id="pgWords" class="page" hidden>
+<div class="row"><button id="wBack" aria-label="Back to the song list">&#8249; List</button><b id="wTitle"></b><button id="wEdit">Edit</button><button id="wSave">Save band</button></div>
+<div class="row" id="wNow" role="status"><span id="wSay"></span><span id="wBar"></span></div>
+<div id="wBox"><div id="wIn"></div></div>
+<div class="row" id="wTools"><button id="wMode"></button><select id="wSpeed" aria-label="Speed"></select><button id="wLess" aria-label="Smaller words">A&minus;</button><button id="wMore" aria-label="Bigger words">A+</button></div></div>
+<div id="pgPaste" class="page" hidden></div>
 <div id="songSheet" class="page" hidden>
+<div class="two"><button id="sBack"></button><button id="sText">Edit words and chords</button></div>
+<div id="sFields"></div>
 <label class="item">Play my song when I press START<input type="checkbox" id="songOn"></label>
 <p id="songMsg" role="status"></p><h2>Parts</h2><p>Type one chord per bar: D C G D. Use a comma for two in a bar: G,D</p><div id="parts"></div><button id="addPart">Add a part</button>
 <h2>Order</h2><p>Tap a part to add it to the end.</p><div id="adders"></div><ol id="seq"></ol></div>
@@ -193,7 +215,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 </div>
 </main>
 <input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="vLoop" type="range" min="0" max="1.5" step="0.05" value="1" hidden><select id="feel" hidden></select>
-<script src="bass-lines.js"></script>
+<script src="bass-lines.js"></script><script src="chord-sheet.js"></script>
 <script>
 const SEVENTH=0.45,WINDOW=6144;
 // Whole-chord detection: energy per note name, compared with major, minor and 7th shapes.
@@ -608,7 +630,7 @@ const bpmNow=()=>Math.min(200,Math.max(50,(tempo.exact&&tempo.shown===$('bpm').v
 const beatLen=()=>/6\/8/.test($('feel').value)?6:4;
 const wrap=(x,size)=>x-Math.round(x/size)*size;
 // loops and recorded parts only line up at their own tempo, so the band holds still for them
-const holdTempo=()=>!$('follow').checked||!!lesson||loop.state!=='off'||!!ed||!!recPart||(songActive()&&playing&&(!run.plan[run.sec]||!!run.plan[run.sec].take));
+const holdTempo=()=>!$('follow').checked||!!lesson||loop.state!=='off'||!!ed||!!recPart||!!(window.Songs&&Songs.hold())||(songActive()&&playing&&(!run.plan[run.sec]||!!run.plan[run.sec].take));
 function setTempo(bpm){tempo.exact=Math.min(200,Math.max(50,bpm));tempo.shown=$('bpm').value=String(Math.round(tempo.exact));}
 function followTempo(){
   const now=ctx.currentTime;
@@ -798,12 +820,14 @@ function loopStep(t,i,len,six){
 // ---- Song builder: parts are typed chord charts, the sequence is the order they play in
 let song={on:false,parts:[{id:1,name:'Verse',chords:'D C G D',style:''},{id:2,name:'Chorus',chords:'G D A D',style:''}],seq:[{id:1,reps:2},{id:2,reps:1}]};
 try{const x=JSON.parse(localStorage.getItem('followband.song'));if(x&&x.parts&&x.seq)song=x;}catch(e){}
-const save=()=>{try{localStorage.setItem('followband.song',JSON.stringify(song));}catch(e){}};
+const save=()=>{try{localStorage.setItem('followband.song',JSON.stringify(song));}catch(e){}if(window.Songs)Songs.keep();};
+// a song's chords are written as you finger them; a capo or tuning down moves what is heard by this many semitones
+const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+by+20)%12};
 let recPart=null,base=null;const takes={};
 const songActive=()=>song.on&&!recPart&&!ed&&!lesson;
 const MIX=['vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
-function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];$('pad').checked=!!m.pad;}
+function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;}
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
   if(x){const buf=ctx.createBuffer(1,x.data.length,x.rate);buf.getChannelData(0).set(x.data);takes[part.id]={...x,buf};}}catch(e){}}}
 async function recordPart(part){
@@ -816,7 +840,7 @@ async function recordPart(part){
 // the recording is finished: keep the audio, chords and strum feel with the part
 function keepTake(part,end){
   const len=P[$('feel').value].n,bars=Math.round(loop.chart.length/len),six=loop.six,late=delay(),t0=loop.t0,grooves=loop.grooves.slice(0,bars),chart=loop.chart.slice();
-  let last='';const name=c=>c&&c.root!==null?(last=NAMES[c.root%12]+c.type):last;
+  let last='';const name=c=>c&&c.root!==null?(last=chordName(moved(c,-capo()))):last;
   const text=[...Array(bars).keys()].map(b=>{const x=name(chart[b*len+Math.floor(len*0.3)]),y=name(chart[b*len+Math.floor(len*0.8)]);return x&&y&&x!==y?x+','+y:y||x;}).join(' ');
   const bpm=Math.round(150/six)/10,mix=snap();
   later(end+late+0.15,async()=>{
@@ -837,21 +861,26 @@ function parseChord(s){
 const barsOf=text=>text.trim().split(/[\s|]+/).filter(Boolean).map(b=>b.split(',').filter(Boolean).map(parseChord)).filter(b=>b.length&&b.every(Boolean));
 const badOf=text=>text.trim().split(/[\s|,]+/).filter(c=>c&&!parseChord(c));
 function makePlan(){
-  return song.seq.map(s=>{const part=song.parts.find(x=>x.id===s.id);if(!part)return null;
-    const one=barsOf(part.chords);if(!one.length)return null;
-    return {name:part.name||'Part',style:part.style,mix:part.mix,take:takes[part.id],size:one.length,bars:Array(s.reps).fill(one).flat()};}).filter(Boolean);
+  return song.seq.map((s,at)=>{const part=song.parts.find(x=>x.id===s.id);if(!part)return null;
+    const one=barsOf(part.chords).map(b=>b.map(c=>moved(c,capo())));if(!one.length)return null;
+    return {at,one,name:part.name||'Part',style:part.style,mix:part.mix,take:takes[part.id],size:one.length,bars:Array(s.reps).fill(one).flat()};}).filter(Boolean);
 }
+// knobs, instruments and styles you change while a song plays stay changed, over whatever its parts ask for
+function myChanges(){if(!run.put)return;const now=snap();for(const k in now)if(now[k]!==run.put[k])run.mine[k]=now[k];run.put=now;}
 // called on each bar line while a song plays
 function songBar(t){
   if(run.cur){
     run.bar++;
-    if(run.skip){run.sec++;run.bar=0;run.rep=false;}
+    if(run.cue){Object.assign(run,run.cue);run.skip=false;}
+    else if(run.skip){run.sec++;run.bar=0;run.rep=false;}
     else if(run.bar>=run.plan[run.sec].bars.length){if(!run.rep)run.sec++;run.bar=0;}
   }
-  run.skip=false;const sec=run.plan[run.sec];
+  run.skip=false;run.cue=null;const sec=run.plan[run.sec];
   if(!sec)return false;
-  apply(base);apply(sec.mix);
+  myChanges();apply(base);apply(sec.mix);
   if(sec.style&&P[sec.style])$('feel').value=sec.style;
+  apply(run.mine);run.put=snap();
+  if(window.Songs&&run.cur&&run.bar===0)Songs.again();
   if(sec.take){
     $('bpm').value=Math.round(sec.take.bpm); // recorded audio only lines up at its own tempo
     if(sec.take.play&&run.bar%sec.take.bars===0){
@@ -875,6 +904,7 @@ function showSong(step16=0,len=16){
   const ahead=[...(run.cur||bars[0]).slice(at+1),...bars.slice(run.bar+1).flat()];
   const after=run.rep&&!run.skip?sec:run.plan[run.sec+1];
   if(after)ahead.push(...after.bars.flat());
+  if(window.Songs)Songs.mark(sec,run.bar,at);
   if(run.skip)ahead.splice(0,ahead.length,...(run.plan[run.sec+1]?run.plan[run.sec+1].bars.flat():[]));
   const nx=ahead.find(c=>c.name!==now.name);
   $('partNow').textContent=sec.name;$('barNow').textContent='bar '+(run.bar+1)+' of '+bars.length;
@@ -971,7 +1001,7 @@ function takeClip(part){
   const c={data:full?full.data:t.data,rate:t.rate,six:full&&full.six||now,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),
     chart:full?full.chart.slice():Array(size).fill({root:null,type:''}),grooves:full?full.grooves:t.grooves,from:full?full.from:0,to:full?full.to:size,pace:full&&full.pace||1};
   if(typed.length)c.chart.forEach((_,i)=>{const at=Math.floor((i+0.5-c.from)*size/(c.to-c.from));if(at<0||at>=size)return;
-    const b=typed[Math.floor(at/len)%typed.length],x=b[Math.floor(at%len*b.length/len)];c.chart[i]={root:x.root,type:x.type};});
+    const b=typed[Math.floor(at/len)%typed.length],x=b[Math.floor(at%len*b.length/len)];const y=moved(x,capo());c.chart[i]={root:y.root,type:y.type};});
   return c;
 }
 // one bar as text, with as few commas as say it exactly
@@ -981,7 +1011,7 @@ function barText(bar){
 }
 async function saveTake(){
   const {clip:c,part,trimmed}=ed,old=takes[part.id],{steps,six,chart:heard,grooves}=played(c),bars=Math.ceil(steps/c.len),chart=fillStart(heard),words=[];
-  if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>chart[Math.min(a+i,steps-1)])));
+  if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>moved(chart[Math.min(a+i,steps-1)],-capo()))));
   if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
   const d=clipAudio(c),rec={data:d,rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,play:old.play};
   if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
@@ -1269,9 +1299,9 @@ function endSong(t){
   const all=run.plan.flatMap(s=>s.bars.flat()),last=all[all.length-1],home=all[0],c=run.key!==null&&home.root%12===run.key&&!BassLines.same(home,last)&&[5,7].includes((last.root-home.root+12)%12)?home:last;
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
-function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(base){apply(base);if(recPart&&loop.state==='off'){}base=null;}recPart=null;}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];next=startBeat();
-    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=null;run.short=run.six=0;
-      if(!run.plan.length){playing=false;$('msg').textContent='Your sequence is empty. Open Song to build one.';return;}
+function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];next=startBeat();
+    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
+      if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
       next=ctx.currentTime+3;loop.target=next;clickIn(next);showSong();}
   }else showSong();}
 function tap(){const n=performance.now();if(taps.length&&n-taps[taps.length-1]>1500)taps=[];taps.push(n);taps=taps.slice(-4);if(taps.length>1)$('bpm').value=Math.round(60000*(taps.length-1)/(n-taps[0]));}
@@ -1309,20 +1339,20 @@ $('tA').onclick=()=>hearSide(0);$('tB').onclick=()=>hearSide(1);$('tPickA').oncl
 $('tUndo').onclick=()=>{taste=JSON.parse(lesson.undo.pop());keepTaste();lessonShow();};
 $('tReset').onclick=()=>{lesson.undo.push(JSON.stringify(taste));taste=BassLines.newTaste();keepTaste();lessonShow();};
 // ---- The face of the pedal: pages on the screen, chord digits, lights, knobs
-const PAGES={play:'pgPlay',style:'pgStyle',loop:'pgLoop',song:'songSheet',setup:'pgSetup',sounds:'sheet',teach:'pgTeach'};
+const PAGES={play:'pgPlay',style:'pgStyle',loop:'pgLoop',song:'songSheet',setup:'pgSetup',sounds:'sheet',teach:'pgTeach',set:'pgSet',words:'pgWords',paste:'pgPaste'};
 const clipReady=()=>loop.clip&&!['armed','rec','closing'].includes(loop.state);
 function show(to){
   if(ed&&to!=='loop'){closeEdit(to);return;}
   if(lesson&&to!=='teach')endLesson();
   page=to;if(to==='loop'&&!ed&&clipReady()){openEdit(loop.clip);return;}
-  if(to==='song')drawSong();
+  if(to==='song')drawSong();if(window.Songs)Songs.shown(to);
   view();if(to==='style'){const s=document.querySelector('#pgStyle .sel');if(s)s.scrollIntoView({block:'center'});}
 }
 // while a loop is open, the knobs and footswitches trim it; while a chord is being fixed, the screen takes the knobs' space
 function view(){
   for(const k in PAGES)$(PAGES[k]).hidden=k!==page||(k==='loop'&&!!ed);
-  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed;$('trim').hidden=!ed||!!ed.sel;
-  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===(['sounds','teach'].includes(page)?'setup':page));
+  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||page==='words';$('trim').hidden=!ed||!!ed.sel;
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===(['sounds','teach'].includes(page)?'setup':['set','words','paste'].includes(page)?'song':page));
   for(const b of document.querySelectorAll('#pgStyle button'))b.classList.toggle('sel',b.dataset.style===$('feel').value);
 }
 // seven-segment digits can show A b C d E F G; sharps, minor and 7ths sit beside them
@@ -1338,7 +1368,7 @@ function lcd(node,name){
 lcd($('note'),'--');
 const styleParts=n=>{const m=/^(.*?)(?: \((.*?)(?: feel)?\))?$/.exec(n);return [m[1],m[2]||''];};
 $('pgStyle').append(...Object.keys(P).map(n=>{const [a,b]=styleParts(n),x=el('button',{className:'item',onclick:()=>{$('feel').value=n;$('feel').onchange();show('play');}},a,el('small',{textContent:b}));x.dataset.style=n;return x;}));
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.page));
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>b.dataset.page==='song'&&window.Songs?Songs.tab():show(b.dataset.page));
 $('styleBtn').onclick=()=>show('style');$('sounds').onclick=()=>show('sounds');$('close').onclick=()=>show('setup');$('teach').onclick=openLesson;$('tBack').onclick=()=>show('setup');
 const put=(id,k,v)=>{const n=$(id);if(n[k]!==v)n[k]=v;};
 const light=(id,c)=>{const i=$(id).firstElementChild;if(i.className!==c)i.className=c;};
@@ -1407,4 +1437,4 @@ $('edBack').onclick=()=>{ed.sel=null;ed.fixed=null;edDraw(true);};
 view();
 // iPhones ignore the page's own no-zoom setting, so refuse the gestures too
 for(const g of ['gesturestart','gesturechange','dblclick'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
-</script></body></html>
+</script><script src="songs.js"></script></body></html>
