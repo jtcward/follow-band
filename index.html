@@ -96,7 +96,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 .knob{width:54px;height:54px;border-radius:50%;position:relative;touch-action:none;cursor:ns-resize;box-shadow:0 5px 8px rgba(0,0,0,.55),0 0 0 2px rgba(0,0,0,.35);background:conic-gradient(from 20deg,#fbfbfc,#8d9095,#f2f3f4,#777a7f,#fbfbfc,#92959a,#ececed,#7d8085,#fbfbfc)}
 .knob::before{content:"";position:absolute;left:50%;top:1px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:#15161a;transform-origin:2px 26px;transform:rotate(var(--a,0deg))}
 .knob::after{content:"";position:absolute;inset:11px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff,#c9ccd0 45%,#8b8e93);box-shadow:0 1px 3px rgba(0,0,0,.5)}
-#trim .knob{width:46px;height:46px;margin:4px 0}#trim .knob::before{height:13px;transform-origin:2px 22px}#trim .knob::after{inset:10px}.k button{position:absolute;top:0;bottom:0;width:50%;touch-action:none;color:#fff;font-size:17px;padding:0 2px;text-shadow:0 1px 2px #000}.k button:first-of-type{left:0;text-align:left}.k button:last-of-type{right:0;text-align:right}.k button:disabled{pointer-events:none;color:rgba(255,255,255,.35)}
+.k{z-index:1;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.k .knob{width:46px;height:46px;margin:4px 0}.k .knob::before{height:13px;transform-origin:2px 22px}.k .knob::after{inset:10px}.lab.num{font:17px/26px D7,monospace;color:var(--amber)}.k button{position:absolute;top:0;bottom:-34px;padding-bottom:34px!important;width:50%;touch-action:none;color:#fff;font-size:17px;padding:0 2px;text-shadow:0 1px 2px #000}.k button:first-of-type{left:0;text-align:left}.k button:last-of-type{right:0;text-align:right}.k button:disabled{pointer-events:none;color:rgba(255,255,255,.35)}
 .stomps button{grid-row:1;position:relative;width:78px;height:98px;display:block}
 .stomps button::before{content:"";position:absolute;left:0;bottom:0;width:78px;height:78px;background:radial-gradient(circle,transparent 30px,#2b2d30 30px 32px,transparent 32px),linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da);clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}
 .stomps button::after{content:"";position:absolute;left:10px;bottom:10px;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 36% 28%,#fff,#dfe1e4 25%,#a2a5aa 60%,#6c6f74);box-shadow:0 3px 5px rgba(0,0,0,.6),0 0 0 2px #2b2d30}
@@ -1493,11 +1493,19 @@ function turnInput(node,input){
   const set=x=>{input.value=+(Math.round(Math.min(max,Math.max(min,x))/by)*by).toFixed(3);};
   turn(node,()=>v=+input.value,d=>set(v+d/150*(max-min)));return set;
 }
-for(const [id,name] of [['vDrums','Drums'],['vBass','Bass'],['vLead','Answer'],['vPad','Strings'],['vLoop','Loop']]){
-  const k=el('div',{className:'knob',tabIndex:0}),input=$(id),set=turnInput(k,input);k.setAttribute('role','slider');k.setAttribute('aria-label',name+' volume');k.setAttribute('aria-valuemin',0);k.setAttribute('aria-valuemax',100);
-  k.onkeydown=e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();set(+input.value+d*+input.step*2);}};
-  $('mix').append(el('div',{className:'k'},k),el('span',{className:'lab',textContent:name}));
-  let was;setInterval(()=>{if(input.value===was)return;was=input.value;const f=(was-input.min)/(input.max-input.min);k.style.setProperty('--a',f*270-135+'deg');k.setAttribute('aria-valuenow',Math.round(f*100));},100);
+// Volume knobs: tap the right half for louder, the left half for quieter, hold to keep going, or drag. Loop sits under the Loop button.
+for(const [id,name] of [['vDrums','Drums'],['vBass','Bass'],['vLoop','Loop'],['vLead','Answer'],['vPad','Strings']]){
+  const input=$(id),max=+input.max,dial=el('div',{className:'knob'}),lab=el('span',{className:'lab',textContent:name}),level=()=>Math.round(input.value/max*10);
+  let shown,wait,again,held=false,was;
+  const say=()=>{lab.textContent=level();lab.classList.add('num');clearTimeout(shown);shown=setTimeout(()=>{lab.textContent=name;lab.classList.remove('num');},1200);};
+  const step=by=>{input.value=(Math.min(10,Math.max(0,level()+by))*max/10).toFixed(2);say();},rest=()=>{clearTimeout(wait);clearInterval(again);};
+  const side=(by,sign,word)=>{const b=el('button',{textContent:sign,onclick:()=>{if(!held)step(by);held=false;}});b.setAttribute('aria-label',name+' '+word);
+    b.addEventListener('pointerdown',()=>{rest();held=false;wait=setTimeout(()=>{held=true;step(by);again=setInterval(step,150,by);},450);});return b;};
+  const k=el('div',{className:'k'},dial,side(-1,'\u2212','quieter'),side(1,'+','louder'));k.oncontextmenu=e=>e.preventDefault();
+  let from;turn(k,()=>from=+input.value,d=>{if(held)return;rest();input.value=Math.min(max,Math.max(0,from+d/150*max));say();});
+  for(const n of ['pointerup','pointercancel','pointerleave'])k.addEventListener(n,rest);
+  $('mix').append(k,lab);
+  setInterval(()=>{if(input.value===was)return;was=input.value;dial.style.setProperty('--a',was/max*270-135+'deg');},100);
 }
 turnInput(document.querySelector('.tempo'),$('bpm'));
 // Trim knobs have no end stops: every 14 px is one press of - or +, and one drag is one undo
