@@ -77,7 +77,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <p id="songMsg"></p><h3>Parts</h3><p>Type one chord per bar: D C G D. Use a comma for two in a bar: G,D</p><div id="parts"></div><button id="addPart">+ New part</button>
 <h3>Sequence</h3><p>Tap a part to add it to the end.</p><div id="adders"></div><ol id="seq"></ol></div>
 <div id="sheet" hidden><button id="close">Done</button>
-<label><b>Load kit file</b> (your follow-band-kit for the bass, or drums.json)<input type="file" id="f_kit"></label>
+<label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you tap Enable.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
 <p>Load one clean, single note per instrument and set which note it is. Built-in recordings: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
@@ -187,7 +187,7 @@ function SLOTS_UI(){
   };
 }
 $('f_all').onchange=e=>loadMany([...e.target.files]);
-$('clear').onclick=async()=>{for(const k in samples)delete samples[k];kit={};myBass=[];document.querySelectorAll('input[type=file]').forEach(i=>i.value='');try{await db('readwrite',s=>{for(const k of [...SLOTS,'kit'])s.delete(k);s.delete('drums');});}catch(e){}report();};
+$('clear').onclick=async()=>{for(const k in samples)delete samples[k];kit={};myBass=[];document.querySelectorAll('input[type=file]').forEach(i=>i.value='');try{await db('readwrite',s=>{for(const k of [...SLOTS,'kit'])s.delete(k);s.delete('drums');});}catch(e){}await builtInBass();report();};
 // plays a loaded file; returns false so the synth sound is used when there is none
 const vary=a=>1+(Math.random()*2-1)*a;
 function play(k,t,v,rate,len){
@@ -298,9 +298,12 @@ async function use(k,data,name,note){
 }
 async function restore(){
   try{const text=await db('readonly',s=>s.get('kit'));if(text)await loadKit(text);}catch(e){}
+  if(!myBass.length)await builtInBass();
   for(const k of SLOTS){try{const x=await db('readonly',s=>s.get(k));if(x){samples[k]=await ctx.decodeAudioData(x.data.slice(0));if(x.note&&noteBox(k))noteBox(k).value=x.note;}}catch(e){}}
   report();
 }
+// the recorded bass that comes with the app; a kit file you load yourself takes its place
+async function builtInBass(){try{const r=await fetch('bass.json');if(r.ok)await loadKit(await r.text());}catch(e){}}
 let netText='';
 let kit={},myBass=[];
 async function loadKit(text){
@@ -327,7 +330,7 @@ $('f_kit').onchange=async e=>{
     try{await db('readwrite',s=>{s.delete('bass');s.put(text,'kit');});}catch(x){}report();}
   catch(x){$('status').textContent='That is not a kit file.';}
 };
-function report(){$('status').textContent=netText+(Object.keys(real).length?' Real drums loaded.':' Real drums not loaded: load drums.json below.')+(myBass.length?' Your recorded bass loaded.':' No bass kit yet.')+' Your files: '+(Object.keys(samples).join(', ')||'none')+'.';}
+function report(){$('status').textContent=netText+(Object.keys(real).length?' Real drums loaded.':' Real drums not loaded: load drums.json below.')+(myBass.length?' Recorded bass loaded.':' Recorded bass not loaded.')+' Your files: '+(Object.keys(samples).join(', ')||'none')+'.';}
 // works out the slot and note from a file name such as bass_A1.wav
 async function loadMany(files){
   if(!ctx){$('status').textContent='Tap Enable first, then choose the files again.';return;}
