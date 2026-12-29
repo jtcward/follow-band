@@ -68,6 +68,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 2px #000}
 <label>Answer plays<select id="when"><option value="pause">On pauses</option><option value="always">Every 2 bars</option></select></label>
 <div class="check"><input type="checkbox" id="pad"> <span>Strings pad</span></div>
 <div class="check"><input type="checkbox" id="follow" checked> <span>Follow strum</span></div>
+<div class="check"><input type="checkbox" id="smart" checked> <span>Smart trim</span></div>
 </div>
 <div class="stomps"><div><button id="tap" aria-label="Tap tempo"></button>TAP</div><div><button id="go" aria-label="Start or stop"></button>START</div><div><button id="fill" aria-label="Fill"></button>FILL</div><div><button id="loop" aria-label="Loop record"></button><span id="loopTxt">LOOP</span></div></div>
 </div>
@@ -403,8 +404,41 @@ function pressLoop(){
 }
 // you play along with what you hear, so the recording arrives a little late
 const delay=()=>(ctx.outputLatency||0.02)+(ctx.baseLatency||0.01);
+// bars worth keeping: drop quiet bars at the end where nothing new was strummed
+function liveBars(levels,struck,gate){
+  const mid=[...levels].sort((a,b)=>a-b)[Math.floor(levels.length/2)];
+  let n=levels.length;
+  while(n>1&&(levels[n-1]<gate||(!struck[n-1]&&levels[n-1]<mid*0.5)))n--;
+  return n;
+}
+const level=(d,from,to)=>{let s=0;from=Math.max(0,Math.round(from));to=Math.min(d.length,Math.round(to));for(let i=from;i<to;i++)s+=d[i]*d[i];return Math.sqrt(s/Math.max(1,to-from));};
+// a beat or more of silence at the end of the loop is filled from the bar before, if the chord matches
+function fillGap(d,barLen,chart,steps){
+  if(chart.length<steps*2)return 0;
+  const eighths=steps/2,size=barLen/eighths,all=[];
+  for(let i=0;i<Math.floor(d.length/size);i++)all.push(level(d,i*size,(i+1)*size));
+  const ref=[...all].sort((a,b)=>a-b)[Math.floor(all.length/2)];
+  let quiet=0;while(quiet<eighths&&level(d,d.length-(quiet+1)*size,d.length-quiet*size)<ref*0.2)quiet++;
+  if(quiet<2||quiet>=eighths)return 0;
+  for(let k=0;k<quiet*2;k++){const i=chart.length-1-k;if(chart[i].root!==chart[i-steps].root)return 0;}
+  const n=Math.round(quiet*size),from=d.length-n,back=Math.round(barLen),f=Math.min(Math.round(n/4),480);
+  for(let i=-f;i<n;i++){const mix=i<0?(i+f)/f:1,k=from+i;d[k]=d[k]*(1-mix)+d[k-back]*mix;}
+  for(let i=0;i<f;i++)d[d.length-1-i]*=i/f;
+  return quiet;
+}
+function trimLoop(t0,end,len,six){
+  const bar=len*six,late=delay(),levels=[],struck=[];
+  for(let b=0;b<Math.round((end-t0)/bar);b++){
+    const from=t0+b*bar,d=cut(from+late,Math.min(from+bar+late,ctx.currentTime)).getChannelData(0);
+    let s=0;for(const x of d)s+=x*x;levels.push(Math.sqrt(s/d.length));
+    struck.push(strums.some(x=>x.t>=from-six&&x.t<from+bar-2*six));
+  }
+  const keep=$('smart').checked?liveBars(levels,struck,+$('gate').value):levels.length;
+  if(keep<levels.length){loop.chart.length=keep*len;loop.grooves.length=Math.min(loop.grooves.length,keep);$('msg').textContent='Trimmed '+(levels.length-keep)+' quiet bar(s) from the end.';}
+  return keep*bar;
+}
 function finishLoop(end){
-  const t0=loop.t0,late=delay(),len=end-t0,first=Math.min(0.5,len/2);
+  const t0=loop.t0,late=delay(),len=trimLoop(t0,end,P[$('feel').value].k.length,loop.six),first=Math.min(0.5,len/2);
   // chord detection trails your strum, so move the chord chart earlier
   const shift=Math.min(loop.chart.length-1,Math.round(0.2/loop.six));
   loop.chart=loop.chart.slice(shift).concat(loop.chart.slice(-1).flatMap(c=>Array(shift).fill(c)));
@@ -415,7 +449,8 @@ function finishLoop(end){
   start(cut(t0+late,t0+late+first),end,0,false);
   const mine=loop.id=(loop.id||0)+1;
   setTimeout(()=>{if(loop.state!=='play'||loop.id!==mine)return;
-    const buf=cut(t0+late,end+late),when=Math.max(end+first,ctx.currentTime+0.02);start(buf,when,(when-end)%len,true);
+    const buf=cut(t0+late,t0+len+late);if($('smart').checked)fillGap(buf.getChannelData(0),P[$('feel').value].k.length*loop.six*buf.sampleRate,loop.chart,P[$('feel').value].k.length);
+    const when=Math.max(end+first,ctx.currentTime+0.02);start(buf,when,(when-end)%len,true);
   },Math.max(0,(end+late-ctx.currentTime)*1000+120));
 }
 // runs on every 16th note
@@ -472,7 +507,8 @@ function keepTake(part,end){
   const text=[...Array(bars).keys()].map(b=>{const x=name(chart[b*len+Math.floor(len*0.3)]),y=name(chart[b*len+Math.floor(len*0.8)]);return x&&y&&x!==y?x+','+y:y||x;}).join(' ');
   const bpm=Math.round(150/six)/10,mix=snap();
   later(end+late+0.15,async()=>{
-    const buf=cut(t0+late,end+late),rec={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,bpm,grooves,bars,play:true};
+    const buf=cut(t0+late,t0+bars*len*six+late);if($('smart').checked)fillGap(buf.getChannelData(0),len*six*buf.sampleRate,chart,len);
+    const rec={data:buf.getChannelData(0).slice(),rate:buf.sampleRate,bpm,grooves,bars,play:true};
     takes[part.id]={...rec,buf};part.chords=text;part.mix=mix;save();
     try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){}
     if(playing)toggle();apply(base);recPart=null;drawSong();$('songSheet').hidden=false;
