@@ -1,5 +1,5 @@
 // node test/chord-sheet-test.js
-const S=require('../stage/chord-sheet.js'),A=require('assert');
+const S=require('../sideman/chord-sheet.js'),A=require('assert');
 const names=s=>s.slots.map(c=>c.name).join(' ');
 for(const [a,b] of [['G','G'],['Gsus4','G'],['Cadd9','C'],['D/F#','D'],['Em7','Em7'],['F#m7b5','F#m7'],['A7sus4','A7'],['Bb9','Bb7'],['Gmaj7','Gmaj7'],['CM7','Cmaj7'],['Bdim','Bm'],['C6','C'],['E7#9','E7'],['A-7','Am7'],['G5','G'],['Amaj','A'],['Dadd11','D']])A.equal(S.simple(a),b,a);
 for(const x of ['Am I','Go','Every','Bad','Dad'])A(!S.isChords(x),x);

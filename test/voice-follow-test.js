@@ -1,5 +1,5 @@
 // node test/voice-follow-test.js
-const V=require('../stage/voice-follow.js'),A=require('assert');
+const V=require('../sideman/voice-follow.js'),A=require('assert');
 const T=['The river runs away from me','And carries every word I say','Hold on hold on to the morning light','A lantern swinging by the door','Will bring the sailors home once more','Hold on hold on to the morning light','Nobody sleeps in this old town'];
 const L=T.map((raw,i)=>({raw,sec:[0,0,1,2,2,3,4][i],gap:i===3}));
 let now=0;const run=(words,drop=0)=>{const f=V.follow(L,()=>now),seen=[];let t='';words.forEach((w,i)=>{now+=350;if(drop&&i%drop===drop-1)return;t+=' '+w;const c=f.hear(t);if(seen[seen.length-1]!==c)seen.push(c);});return seen.filter(x=>x>=0);};

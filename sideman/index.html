@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><title>Follow Band Stage</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><title>Sideman</title><meta name="description" content="A pocket band: your songs and chord sheets, with drums and bass that play along.">
 <link rel="preload" href="../fonts/DSEG7Classic-Bold.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/DSEG14Classic-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:D7;src:url(../fonts/DSEG7Classic-Bold.woff2) format('woff2')}
@@ -129,7 +129,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 @media(orientation:landscape) and (max-height:500px){.pedal{max-width:900px;flex-direction:row;gap:18px;padding:14px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left))}.controls{width:350px;justify-content:space-between}}
 </style></head><body>
 <main class="pedal">
-<h1>Follow Band Stage</h1>
+<h1>Sideman</h1>
 <section class="glass" aria-label="Screen">
 <div id="pgPlay" class="page">
 <div class="row"><button id="styleBtn" class="d14"></button><label class="tempo"><input id="bpm" type="number" inputmode="numeric" value="100" min="50" max="200" aria-label="Tempo"> BPM</label></div>
@@ -175,7 +175,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
 <p>Natural keeps the sound of your own amp, or an acoustic. The amp settings are for an electric plugged straight in.</p>
 <label class="item">Audio device<select id="dev"><option>Turn on first</option></select></label>
-<label class="item">My guitar is on<select id="side"><option value="">Whichever is louder</option><option value="0">Input 1</option><option value="1">Input 2</option></select></label>
+<label class="item">My guitar is on<select id="side"><option value="1">Input 2</option><option value="0">Input 1</option><option value="auto">Whichever is louder</option></select></label>
 <label class="item">Noise gate<input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" class="bar"></label><p id="inTxt">Raise the gate if the band reacts to noise. Lower it if soft playing is missed.</p>
 <button class="item" id="teach">Teach the bass your taste<small>Open</small></button>
 <button class="item" id="sounds">Use your own sounds<small>Open</small></button></div>
@@ -228,7 +228,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="vLoop" type="range" min="0" max="1.5" step="0.05" value="1" hidden><select id="feel" hidden></select>
 <script>
 // This app keeps its own saved data. The first time, it copies the song, bass taste and loop tone from the original Follow Band.
-try{if(!localStorage.getItem('fbstage.started')){for(const k of ['song','taste','tone']){const v=localStorage.getItem('followband.'+k);if(v!==null)localStorage.setItem('fbstage.'+k,v);}localStorage.setItem('fbstage.started','1');}}catch(e){}
+try{if(!localStorage.getItem('sideman.started')){for(const k of ['song','taste','tone']){const v=localStorage.getItem('followband.'+k);if(v!==null)localStorage.setItem('sideman.'+k,v);}localStorage.setItem('sideman.started','1');}}catch(e){}
 </script><script src="../bass-lines.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script>
 <script>
 const SEVENTH=0.45,WINDOW=6144;
@@ -448,15 +448,15 @@ const SLOTS=['kick','snare','hat','rim','conga','bass','cowbell','piano','steel'
 const noteBox=k=>$(k==='bass'?'bassNote':'n_'+k);
 // The first time, bring copies of the loops and sounds saved in the original Follow Band. That app's data is only read.
 const brought=new Promise(done=>{
-  try{if(localStorage.getItem('fbstage.brought')||!window.indexedDB)return done();}catch(e){return done();}
+  try{if(localStorage.getItem('sideman.brought')||!window.indexedDB)return done();}catch(e){return done();}
   const o=indexedDB.open('followband',1);o.onupgradeneeded=()=>o.transaction.abort();o.onerror=e=>{e.preventDefault();finish([]);}; // nothing saved there: leave no trace
-  const finish=async all=>{try{for(const [k,v] of all)await put0(k,v);localStorage.setItem('fbstage.brought','1');}catch(e){}done();};
+  const finish=async all=>{try{for(const [k,v] of all)await put0(k,v);localStorage.setItem('sideman.brought','1');}catch(e){}done();};
   o.onsuccess=()=>{const d=o.result,all=[];if(!d.objectStoreNames.contains('s')){d.close();return finish([]);}
     const c=d.transaction('s','readonly').objectStore('s').openCursor();c.onerror=()=>{d.close();done();};c.onsuccess=()=>{const x=c.result;if(x){all.push([x.key,x.value]);x.continue();}else{d.close();finish(all);}};};
 });
 const put0=(k,v)=>db0('readwrite',s=>s.put(v,k));
 const db=(mode,fn)=>brought.then(()=>db0(mode,fn));
-function db0(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('fbstage',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=rej;
+function db0(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('sideman',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=rej;
   o.onsuccess=()=>{const tx=o.result.transaction('s',mode),r=fn(tx.objectStore('s'));tx.oncomplete=()=>res(r&&r.result);tx.onerror=rej;};});}
 async function use(k,data,name,note){
   samples[k]=await ctx.decodeAudioData(data.slice(0));
@@ -534,16 +534,18 @@ $('on').onclick=async()=>{
   }catch(e){$('msg').textContent='Could not open audio: '+e.message;}
 };
 $('dev').onchange=()=>open($('dev').value);
-try{$('side').value=localStorage.getItem('fbstage.side')||'';}catch(e){}$('side').onchange=()=>{try{localStorage.setItem('fbstage.side',$('side').value);}catch(e){}};
+try{$('side').value=localStorage.getItem('sideman.side')||'1';}catch(e){}$('side').onchange=()=>{try{localStorage.setItem('sideman.side',$('side').value);}catch(e){}};
+let alone=0; // how long the device has given no second input at all
 function listen(){
   const read=x=>{const d=x.data||(x.data=new Float32Array(x.fftSize));x.getFloatTimeDomainData(d);let s=0;for(const v of d)s+=v*v;return {d,rms:Math.sqrt(s/d.length)};};
-  const one=read(an),two=read(an2),side=$('side').value,use=(side?side==='1':two.rms>one.rms)?two:one,b=use.d,rms=use.rms;
+  const one=read(an),two=read(an2),pick=$('side').value;alone=two.rms>0?0:one.rms>0?alone+1:alone;const gone=alone>25,side=pick==='auto'?'':gone?'0':pick,use=(side?side==='1':two.rms>one.rms)?two:one,b=use.d,rms=use.rms,
+    other=side&&!gone&&rms<+$('gate').value&&(side==='1'?one:two).rms>2*+$('gate').value;
   if(side)channel=+side;else if(rms>+$('gate').value&&Math.max(one.rms,two.rms)>1.4*Math.min(one.rms,two.rms))channel=use===two?1:0; // near-equal inputs must not flip back and forth in the recording
   // if no chord has been named for a few seconds, show what is coming in
   if(songActive()&&playing)$('msg').textContent='';
   else if(stream&&ctx.currentTime-seen>3){
-    $('msg').textContent=rms<+$('gate').value?'Too quiet to hear':'Listening for a chord';}
-  if(page==='setup'){const n=x=>Math.round(x*1000);$('inTxt').textContent='Input 1: '+n(one.rms)+', input 2: '+n(two.rms)+', gate: '+n(+$('gate').value)+'. '+(one.rms&&!two.rms?'This device is only giving the app input 1.':one.rms>0.002&&Math.abs(one.rms-two.rms)<one.rms*0.001?'Both inputs sound the same, so this device is mixing them.':'Set the gate below your softest strum and above the noise.');}
+    $('msg').textContent=other?(side==='1'?'Sound on input 1, not 2':'Sound on input 2, not 1'):rms<+$('gate').value?'Too quiet to hear':'Listening for a chord';}
+  if(page==='setup'){const n=x=>Math.round(x*1000);$('inTxt').textContent='Input 1: '+n(one.rms)+', input 2: '+n(two.rms)+', gate: '+n(+$('gate').value)+'. '+(gone?'This device only gives the app input 1, so the pedal is using that. Plug your guitar in there.':other?(side==='1'?'Nothing on input 2, but input 1 has sound. Move the plug or change My guitar is on.':'Nothing on input 1, but input 2 has sound. Move the plug or change My guitar is on.'):one.rms>0.002&&Math.abs(one.rms-two.rms)<one.rms*0.001?'Both inputs sound the same, so this device is mixing them.':'Set the gate below your softest strum and above the noise.');}
   $('lvl').style.setProperty('--v',Math.min(1,rms/0.3).toFixed(2));
   let r=0;for(let i=b.length-2048;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/2048);
   if(r>+$('gate').value&&r>quiet*1.35){strum=ctx.currentTime;heard=[];if(strum-freed>0.25){settled='';freed=strum;}strums.push({t:strum-delay()-0.03,level:r});if(strums.length>200)strums.shift();} // sudden rise in level = a new strum
@@ -822,9 +824,9 @@ function endNode(n,t=0){
   const now=ctx.currentTime;t=Math.max(t,now+0.012);
   try{if(n.env){const g=n.env.gain;g.setValueAtTime(1,Math.max(now,t-LEAD));g.linearRampToValueAtTime(0,t);}n.stop(n.env?t:0);}catch(e){}
 }
-$('tone').value='natural';try{const x=localStorage.getItem('fbstage.tone');if(TONES[x])$('tone').value=x;}catch(e){}
+$('tone').value='natural';try{const x=localStorage.getItem('sideman.tone');if(TONES[x])$('tone').value=x;}catch(e){}
 $('tone').onchange=()=>{
-  try{localStorage.setItem('fbstage.tone',tone());}catch(e){}
+  try{localStorage.setItem('sideman.tone',tone());}catch(e){}
   if(!bus.loop)return;setTone();
   for(const k in takes)takes[k].buf=takeSound(takes[k]);
   if(playing&&loop.state==='play'&&!loop.swap&&loop.now){loop.swap=loop.now;}
@@ -852,10 +854,10 @@ function showCount(){
 }
 setInterval(showCount,50);
 function pressLoop(){
-  if(window.Songs&&Songs.deaf()){Songs.say('Voice is using the microphone, so no loops.');return;}
+  if(window.Songs&&Songs.deaf()){Songs.say('Your voice has the microphone here. Record loops on the pedal.');return;}
   if(!ctx||!tape){$('msg').textContent='Tap the screen to turn on first.';return;}
   if(lesson)show('play');
-  if(songActive()){$('msg').textContent='Turn off Play my song to use the looper.';return;}
+  if(songActive()){$('msg').textContent='Stop the song to use the looper.';return;}
   if(loop.state==='off'){countIn();loop.state='armed';}
   else if(loop.state==='rec'){
     if(ctx.currentTime<loop.t0)return; // not started yet
@@ -957,12 +959,13 @@ function loopStep(t,i,len,six){
 }
 // ---- Song builder: parts are typed chord charts, the sequence is the order they play in
 let song={on:false,parts:[{id:1,name:'Verse',chords:'D C G D',style:''},{id:2,name:'Chorus',chords:'G D A D',style:''}],seq:[{id:1,reps:2},{id:2,reps:1}]};
-try{const x=JSON.parse(localStorage.getItem('fbstage.song'));if(x&&x.parts&&x.seq)song=x;}catch(e){}
-const save=()=>{try{localStorage.setItem('fbstage.song',JSON.stringify(song));}catch(e){}if(window.Songs)Songs.keep();};
+try{const x=JSON.parse(localStorage.getItem('sideman.song'));if(x&&x.parts&&x.seq)song=x;}catch(e){}
+const save=()=>{try{localStorage.setItem('sideman.song',JSON.stringify(song));}catch(e){}if(window.Songs)Songs.keep();};
 // a song's chords are written as you finger them; a capo or tuning down moves what is heard by this many semitones
 const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+by+20)%12};
 let recPart=null,base=null;const takes={};
-const songActive=()=>song.on&&!recPart&&!ed&&!lesson;
+// a song plays from its sheet; on the pedal's own pages START and LOOP follow your playing
+const songActive=()=>song.on&&!!window.Songs&&Songs.onSheet()&&!recPart&&!ed&&!lesson;
 const MIX=['vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
 function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;}
@@ -1305,7 +1308,7 @@ function edTick(){
 const songSix=()=>songActive()&&run.six||15/bpmNow();
 // ---- What the band knows about where the chords are going
 let expect=null,past=[],barHeard=[],bassBar=null,bassMem={},lastFill=-1,lastNudge=-1,lesson=null;
-let taste=BassLines.newTaste();try{const x=JSON.parse(localStorage.getItem('fbstage.taste'));if(x&&x.all&&x.by)taste=x;}catch(e){}
+let taste=BassLines.newTaste();try{const x=JSON.parse(localStorage.getItem('sideman.taste'));if(x&&x.all&&x.by)taste=x;}catch(e){}
 // the chord the band plays: the one it hears, or for a moment the one it expects you to strum now
 const chordNow=()=>expect||{root,type};
 // a big fill about every 8 bars, a small one in between, so a short loop doesn't get a fill every time round
@@ -1470,7 +1473,7 @@ function lessonShow(){
   const d=BassLines.describe(taste,lesson.style),and=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
   $('tSay').textContent=!taste.n?'About 10 choices is enough to hear a difference. Change the style on the Style page to teach another kind of music.':taste.n+(taste.n===1?' choice':' choices')+' so far. '+[d.more.length?'More: '+and(d.more)+'.':'',d.less.length?'Less: '+and(d.less)+'.':''].filter(Boolean).join(' ');
 }
-const keepTaste=()=>{try{localStorage.setItem('fbstage.taste',JSON.stringify(taste));}catch(e){}};
+const keepTaste=()=>{try{localStorage.setItem('sideman.taste',JSON.stringify(taste));}catch(e){}};
 function hearSide(k){lesson.side=k;bassBar=null;if(!playing)toggle();lessonShow();}
 function pickSide(k){lesson.undo.push(JSON.stringify(taste));BassLines.learn(taste,lesson.style,lesson.pair[k].f,lesson.pair[1-k].f);keepTaste();newRound();if(!playing)toggle();}
 $('tA').onclick=()=>hearSide(0);$('tB').onclick=()=>hearSide(1);$('tPickA').onclick=()=>pickSide(0);$('tPickB').onclick=()=>pickSide(1);$('tSkip').onclick=()=>newRound();
@@ -1510,7 +1513,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>b.dataset.pag
 $('styleBtn').onclick=()=>show('style');$('sounds').onclick=()=>show('sounds');$('close').onclick=()=>show('setup');$('teach').onclick=openLesson;$('tBack').onclick=()=>show('setup');
 const put=(id,k,v)=>{const n=$(id);if(n[k]!==v)n[k]=v;};
 const light=(id,c)=>{const i=$(id).firstElementChild;if(i.className!==c)i.className=c;};
-const ROUTINE=['','Hearing you','Too quiet to hear','Listening for a chord'];
+const ROUTINE=['','Sound on input 1, not 2','Sound on input 2, not 1','Hearing you','Too quiet to hear','Listening for a chord'];
 function face(){
   requestAnimationFrame(face);
   const st=loop.state,rec=['armed','rec','closing'].includes(st),p=P[$('feel').value],per=beatLen(),n=p.n/per;
