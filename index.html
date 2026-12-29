@@ -85,16 +85,23 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 #edHelp{margin:6px 0;color:var(--dim)}
 #noLoop{height:100%;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:18px}
 /* song list and chord sheet */
-#pgWords{display:flex;flex-direction:column;gap:6px;padding:10px 0 8px;overflow:hidden}#pgWords>.row{padding:0 10px;gap:6px}
-#wTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;color:var(--red)}
-#wNow{min-height:20px;color:var(--amber);font-weight:700}#wSay{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wBar{color:var(--dim);white-space:nowrap}
-#wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px;border-block:1px solid #4a1512}#wIn{padding:10px 0 45cqh;color:#ffe3df;line-height:1.3}#pgWords{container-type:size}
-#wIn .ln{padding:1px 4px;border-radius:6px;cursor:pointer}#wIn .ln.on{background:#3c0f0b}#wIn .w{display:inline-block;vertical-align:bottom;white-space:pre}#wIn .c{display:inline-block;vertical-align:bottom;white-space:pre}
-#wIn .c b{display:block;color:var(--amber);font-weight:700;min-height:1.3em;padding-right:.35em}#wIn .c b.on{color:#120203;background:var(--green);border-radius:4px}
-#wIn .sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 4px;color:var(--red);font-weight:700;font-size:17px}#wIn .sec button{font-size:15px;font-weight:600}#wIn .out{opacity:.4}
-#wIn .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:var(--dim)}#wIn .gap{height:.6em}#wIn .gap+.gap,#wIn .sec+.gap{display:none}
-#wTools button,#wSpeed{flex:1;white-space:nowrap}#wTools #wMode{flex:2.2}#wSpeed{flex:1.5!important}#wLess,#wMore{flex:.8!important}
-#wSpeed,#pgSet select,#sFields select,#pgPaste textarea{border:1px solid #8a2a22;border-radius:6px;background:#2a0706;color:var(--soft);padding:0 6px;height:42px;min-width:0}
+/* on stage: the sheet looks like the scroller, with the pedal as a strip underneath */
+.pedal.stage{padding:env(safe-area-inset-top) 0 0;gap:0;max-height:none;border-radius:0;background:#000;box-shadow:none}.stage::before,.stage::after,.stage h1,.stage .tabs{display:none!important}
+.stage .glass{border-radius:0;box-shadow:none;background:#000}.stage .glass::after{display:none}
+.stage .controls{gap:8px;padding:10px 14px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:url(texture.png) 0 0/128px,linear-gradient(165deg,#d3202a,#a90f1a 45%,#7d0811);box-shadow:inset 0 2px 2px #ff8a8a,0 -4px 14px rgba(0,0,0,.6)}
+.stage .stomps{row-gap:5px}.stage .stomps button{width:62px;height:66px}.stage .stomps button::before{width:62px;height:54px;background:linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da)}.stage .stomps button::after{left:10px;bottom:6px;width:42px;height:42px}.stage .stomps i{left:25px;top:-3px}.stage .stomps .lab{line-height:22px}.stage .stomps::before{height:22px}
+#pgWords{--mint:#7cffb2;display:flex;flex-direction:column;padding:0;overflow:hidden;background:#000;color:#f2f4f7;font-family:-apple-system,system-ui,sans-serif;font-weight:400;container-type:size}
+#pgWords button,#pgWords select{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px;font-weight:400}#pgWords button.sel{background:linear-gradient(135deg,#8dffb8,#35dcd0)!important;border-color:transparent!important;color:#001a0d!important;font-weight:700}
+#wTop,#wTools{display:flex;gap:6px;align-items:center;padding:6px 8px}#wTop{border-bottom:1px solid #1b1f25}#wBack{min-width:40px;font-size:24px;line-height:1}
+#wTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;padding-left:4px}
+#wNow{display:flex;justify-content:space-between;gap:10px;padding:6px 14px;font-size:15px;background:#0a1f14;color:var(--mint)}#wSay{overflow:hidden;text-overflow:ellipsis}#wBar{color:#8b93a1;white-space:nowrap}
+#wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px}#wIn{padding:6px 0 45cqh;line-height:1.3;font-weight:500}
+#wIn .ln{padding:2px 6px;border-radius:8px;cursor:pointer}#wIn .ln.on{background:#0a1f14;box-shadow:inset 3px 0 0 var(--mint)}#wIn .w,#wIn .c{display:inline-block;vertical-align:bottom;white-space:pre}
+#wIn .c b{display:block;width:max-content;color:var(--mint);font-weight:700;min-height:1.3em;margin-right:.35em}#wIn .c b.on{color:#001a0d;background:var(--mint);border-radius:4px;box-shadow:0 0 0 2px var(--mint)}
+#wIn .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:#8b93a1;font-weight:700;font-size:17px}#wIn .sec span{flex:1;min-width:0}#wIn .sec button{font-size:14px}#wIn .out{opacity:.4}
+#wIn .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:#8b93a1}#wIn .gap{height:.6em}#wIn .gap+.gap,#wIn .sec+.gap{display:none}
+#wTools{border-top:1px solid #1b1f25}#wTools button,#wTools select{flex:1;min-width:0;white-space:nowrap;padding:0 6px}#wTools{flex-wrap:wrap}#wTools[hidden]{display:none}#wTools #wMode{flex:1 1 55%}#wTools #wSave{flex:1 1 30%}#wTools #wSpeed{flex:2 1 40%}
+#pgSet select,#sFields select,#pgPaste textarea{border:1px solid #8a2a22;border-radius:6px;background:#2a0706;color:var(--soft);padding:0 6px;height:42px;min-width:0}
 #pgPaste textarea{width:100%;height:max(120px,45cqh);padding:8px;font:16px/1.35 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto;resize:none}#pgPaste{container-type:size}
 #pgSet .item span{flex:1;min-width:0}#pgSet .item em{display:block;font-style:normal;font-size:14px;color:var(--dim)}#pgSet .item.sel em{color:#120203}#pgSet select,#pgSet input{width:100%;margin:4px 0}
 /* the hardware */
@@ -118,6 +125,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 .stomps i.g{background:var(--green);box-shadow:0 0 9px 2px var(--green)}.stomps i.a{background:var(--amber);box-shadow:0 0 9px 2px var(--amber)}.stomps i.r{background:var(--red);box-shadow:0 0 9px 2px var(--red)}
 @media(max-height:639px){h1{display:none}.pedal{gap:10px;padding-top:calc(14px + env(safe-area-inset-top))}.pedal::before,.pedal::after{display:none}.controls{gap:9px}}
 @media(max-height:579px){.stomps button{width:62px;height:78px}.stomps button::before{width:62px;height:62px;background:linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da)}.stomps button::after{left:8px;bottom:8px;width:46px;height:46px}.stomps i{left:25px}}
+@media(orientation:landscape) and (max-height:500px){.pedal.stage{padding:0 0 0 env(safe-area-inset-left);gap:0}.stage .controls{width:300px;justify-content:flex-end;border-radius:18px 0 0 18px}}
 @media(orientation:landscape) and (max-height:500px){.pedal{max-width:900px;flex-direction:row;gap:18px;padding:14px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left))}.controls{width:350px;justify-content:space-between}}
 </style></head><body>
 <main class="pedal">
@@ -146,10 +154,10 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <div class="edRow"><span>Starts</span><button id="edS0" aria-label="Chord starts earlier">&#9664;</button><button id="edS1" aria-label="Chord starts later">&#9654;</button><span>Ends</span><button id="edE0" aria-label="Chord ends earlier">&#9664;</button><button id="edE1" aria-label="Chord ends later">&#9654;</button></div></div></div>
 <div id="pgSet" class="page" hidden></div>
 <div id="pgWords" class="page" hidden>
-<div class="row"><button id="wBack" aria-label="Back to the song list">&#8249; List</button><b id="wTitle"></b><button id="wEdit">Edit</button><button id="wSave">Save band</button></div>
-<div class="row" id="wNow" role="status"><span id="wSay"></span><span id="wBar"></span></div>
+<div id="wTop"><button id="wBack" aria-label="Back to the song list">&#8249;</button><b id="wTitle"></b><button id="wEdit">Edit</button><button id="wBand" aria-expanded="false">Band</button></div>
+<div id="wNow" role="status"><span id="wSay"></span><span id="wBar"></span></div>
 <div id="wBox"><div id="wIn"></div></div>
-<div class="row" id="wTools"><button id="wMode"></button><select id="wSpeed" aria-label="Speed"></select><button id="wLess" aria-label="Smaller words">A&minus;</button><button id="wMore" aria-label="Bigger words">A+</button></div></div>
+<div id="wTools" hidden><select id="wMode" aria-label="What the sheet follows"></select><button id="wSave">Save band</button><select id="wSpeed" aria-label="Speed"></select><button id="wLess" aria-label="Smaller words">A&minus;</button><button id="wMore" aria-label="Bigger words">A+</button></div></div>
 <div id="pgPaste" class="page" hidden></div>
 <div id="songSheet" class="page" hidden>
 <div class="two"><button id="sBack"></button><button id="sText">Edit words and chords</button></div>
@@ -166,7 +174,8 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <label class="item">Tidy loops<input type="checkbox" id="smart" checked></label>
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
 <p>Natural keeps the sound of your own amp, or an acoustic. The amp settings are for an electric plugged straight in.</p>
-<label class="item">Guitar input<select id="dev"><option>Turn on first</option></select></label>
+<label class="item">Audio device<select id="dev"><option>Turn on first</option></select></label>
+<label class="item">My guitar is on<select id="side"><option value="">Whichever is louder</option><option value="0">Input 1</option><option value="1">Input 2</option></select></label>
 <label class="item">Noise gate<input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" class="bar"></label><p id="inTxt">Raise the gate if the band reacts to noise. Lower it if soft playing is missed.</p>
 <button class="item" id="teach">Teach the bass your taste<small>Open</small></button>
 <button class="item" id="sounds">Use your own sounds<small>Open</small></button></div>
@@ -217,7 +226,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 </div>
 </main>
 <input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="vLoop" type="range" min="0" max="1.5" step="0.05" value="1" hidden><select id="feel" hidden></select>
-<script src="bass-lines.js"></script><script src="chord-sheet.js"></script>
+<script src="bass-lines.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script>
 <script>
 const SEVENTH=0.45,WINDOW=6144;
 // Whole-chord detection: energy per note name, compared with major, minor and 7th shapes.
@@ -497,6 +506,7 @@ async function open(id){
   if(startTape.node)startTape.node.disconnect();startTape();
   const rate=stream.getAudioTracks()[0].getSettings().sampleRate||ctx.sampleRate;
   if(Math.min(rate,ctx.sampleRate)<32000)$('msg').textContent='This input is phone-call quality. Bluetooth does that: use a cable or the built-in mic.';
+  if(window.Songs)Songs.micOpen();
 }
 $('on').onclick=async()=>{
   try{
@@ -511,15 +521,16 @@ $('on').onclick=async()=>{
   }catch(e){$('msg').textContent='Could not open audio: '+e.message;}
 };
 $('dev').onchange=()=>open($('dev').value);
+try{$('side').value=localStorage.getItem('followband.side')||'';}catch(e){}$('side').onchange=()=>{try{localStorage.setItem('followband.side',$('side').value);}catch(e){}};
 function listen(){
   const read=x=>{const d=x.data||(x.data=new Float32Array(x.fftSize));x.getFloatTimeDomainData(d);let s=0;for(const v of d)s+=v*v;return {d,rms:Math.sqrt(s/d.length)};};
-  const one=read(an),two=read(an2),use=two.rms>one.rms?two:one,b=use.d,rms=use.rms;
-  if(rms>+$('gate').value&&Math.max(one.rms,two.rms)>1.4*Math.min(one.rms,two.rms))channel=use===two?1:0; // near-equal inputs must not flip back and forth in the recording
+  const one=read(an),two=read(an2),side=$('side').value,use=(side?side==='1':two.rms>one.rms)?two:one,b=use.d,rms=use.rms;
+  if(side)channel=+side;else if(rms>+$('gate').value&&Math.max(one.rms,two.rms)>1.4*Math.min(one.rms,two.rms))channel=use===two?1:0; // near-equal inputs must not flip back and forth in the recording
   // if no chord has been named for a few seconds, show what is coming in
   if(songActive()&&playing)$('msg').textContent='';
   else if(stream&&ctx.currentTime-seen>3){
     $('msg').textContent=rms<+$('gate').value?'Too quiet to hear':'Listening for a chord';}
-  if(page==='setup'){const n=x=>Math.round(x*1000);$('inTxt').textContent='Input 1: '+n(one.rms)+', input 2: '+n(two.rms)+', gate: '+n(+$('gate').value)+'. Set the gate below your softest strum and above the noise.';}
+  if(page==='setup'){const n=x=>Math.round(x*1000);$('inTxt').textContent='Input 1: '+n(one.rms)+', input 2: '+n(two.rms)+', gate: '+n(+$('gate').value)+'. '+(one.rms&&!two.rms?'This device is only giving the app input 1.':one.rms>0.002&&Math.abs(one.rms-two.rms)<one.rms*0.001?'Both inputs sound the same, so this device is mixing them.':'Set the gate below your softest strum and above the noise.');}
   $('lvl').style.setProperty('--v',Math.min(1,rms/0.3).toFixed(2));
   let r=0;for(let i=b.length-2048;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/2048);
   if(r>+$('gate').value&&r>quiet*1.35){strum=ctx.currentTime;heard=[];if(strum-freed>0.25){settled='';freed=strum;}strums.push({t:strum-delay()-0.03,level:r});if(strums.length>200)strums.shift();} // sudden rise in level = a new strum
@@ -828,6 +839,7 @@ function showCount(){
 }
 setInterval(showCount,50);
 function pressLoop(){
+  if(window.Songs&&Songs.deaf()){Songs.say('Voice is using the microphone, so no loops.');return;}
   if(!ctx||!tape){$('msg').textContent='Tap the screen to turn on first.';return;}
   if(lesson)show('play');
   if(songActive()){$('msg').textContent='Turn off Play my song to use the looper.';return;}
@@ -975,7 +987,7 @@ const badOf=text=>text.trim().split(/[\s|,]+/).filter(c=>c&&!parseChord(c));
 function makePlan(){
   return song.seq.map((s,at)=>{const part=song.parts.find(x=>x.id===s.id);if(!part)return null;
     const one=barsOf(part.chords).map(b=>b.map(c=>moved(c,capo())));if(!one.length)return null;
-    return {at,one,name:part.name||'Part',style:part.style,mix:part.mix,take:takes[part.id],size:one.length,bars:Array(s.reps).fill(one).flat()};}).filter(Boolean);
+    return {at,one,bpm:part.bpm,name:part.name||'Part',style:part.style,mix:part.mix,take:takes[part.id],size:one.length,bars:Array(s.reps).fill(one).flat()};}).filter(Boolean);
 }
 // knobs, instruments and styles you change while a song plays stay changed, over whatever its parts ask for
 function myChanges(){if(!run.put)return;const now=snap();for(const k in now)if(now[k]!==run.put[k])run.mine[k]=now[k];run.put=now;}
@@ -992,6 +1004,7 @@ function songBar(t){
   myChanges();apply(base);apply(sec.mix);
   if(sec.style&&P[sec.style])$('feel').value=sec.style;
   apply(run.mine);run.put=snap();
+  if(window.Songs&&run.toned!==run.sec&&!sec.take)Songs.tempoFor(sec);run.toned=run.sec;
   if(window.Songs&&run.cur&&run.bar===0)Songs.again();
   if(sec.take){
     $('bpm').value=Math.round(sec.take.bpm); // recorded audio only lines up at its own tempo
@@ -1412,14 +1425,14 @@ function endSong(t){
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
 function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];next=startBeat();
-    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
+    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
       if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
       next=ctx.currentTime+3;loop.target=next;clickIn(next);showSong();}
   }else showSong();}
 function tap(){const n=performance.now();if(taps.length&&n-taps[taps.length-1]>1500)taps=[];taps.push(n);taps=taps.slice(-4);if(taps.length>1)$('bpm').value=Math.round(60000*(taps.length-1)/(n-taps[0]));}
 $('go').onclick=()=>ctx&&stream?toggle():$('on').click();$('loop').onclick=()=>ctx&&stream?pressLoop():$('on').click();$('skip').onclick=pressSkip;$('rep').onclick=pressRep;
 $('songOn').onchange=e=>{if(playing)toggle();stopLoop();song.on=e.target.checked;save();};
-$('addPart').onclick=()=>{song.parts.push({id:Date.now(),name:'Part '+(song.parts.length+1),chords:'',style:''});save();drawSong();};$('tap').onclick=tap;$('fill').onclick=()=>fillReq=true;
+$('addPart').onclick=()=>{song.parts.push({id:Date.now(),name:'Part '+(song.parts.length+1),chords:'',style:''});save();drawSong();};$('tap').onclick=()=>window.Songs&&Songs.tapped()||tap();$('fill').onclick=()=>fillReq=true;
 addEventListener('keydown',e=>{if(e.repeat||(e.target.matches&&e.target.matches('input,select,textarea')))return;const k=e.key.toLowerCase();if(ed){if(k===' '){e.preventDefault();edPlay();}return;}if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;else if(k==='l')pressLoop();else if(k==='n')pressSkip();else if(k==='r')pressRep();});
 document.querySelectorAll('button').forEach(b=>b.addEventListener('mouseup',()=>b.blur()));
 // ---- Teach the bass: two lines over the same chords, you say which is better
@@ -1463,7 +1476,7 @@ function show(to){
 // while a loop is open, the knobs and footswitches trim it; while a chord is being fixed, the screen takes the knobs' space
 function view(){
   for(const k in PAGES)$(PAGES[k]).hidden=k!==page||(k==='loop'&&!!ed);
-  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||page==='words';$('trim').hidden=!ed||!!ed.sel;
+  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||(page==='words'&&!(window.Songs&&Songs.drawer()));document.querySelector('.pedal').classList.toggle('stage',page==='words');$('trim').hidden=!ed||!!ed.sel;
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===(['sounds','teach'].includes(page)?'setup':['set','words','paste'].includes(page)?'song':page));
   for(const b of document.querySelectorAll('#pgStyle button'))b.classList.toggle('sel',b.dataset.style===$('feel').value);
 }

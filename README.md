@@ -6,6 +6,7 @@ Rhythm section that follows your guitar. Open `index.html` over https (or GitHub
 - `bass.json`: Jonah's recorded bass notes, loaded automatically.
 - `bass-lines.js`: writes the bass part a bar at a time, aims for the next chord, and learns from the choices made on Setup > Teach the bass. No audio or screen code. Test: `node test/bass-lines-test.js`.
 - `chord-sheet.js`: reads a pasted chord sheet into parts and chords. No audio or screen code. Test: `node test/chord-sheet-test.js`.
+- `voice-follow.js`: matches sung words to lines of the sheet, from the Song-scroller app. Test: `node test/voice-follow-test.js`.
 - `songs.js`: the song list, the sheet that scrolls with the band, practice, and a saved band setup per song. It reads the Song-scroller app's songs from the storage both apps share at jtcward.github.io, and never writes to them.
 - `tools/build_drums.py`: rebuilds `drums.json`.
 
