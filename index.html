@@ -64,7 +64,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 #sheet label{display:block;margin:12px 0}#sheet input,#sheet select{width:100%}#sheet select{height:40px}
 .page input:not([type]),#sheet select,.part select{border:1px solid #8a2a22;border-radius:6px;background:#2a0706;color:var(--soft);padding:0 8px;height:42px;width:100%}
 .part{border:1px solid #6a1f19;border-radius:8px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.part .wide{grid-column:1/-1}.part label{display:flex;gap:8px;align-items:center}.bad{color:var(--amber);grid-column:1/-1;font-size:14px}
-#adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li div{flex-wrap:wrap}#seq li span{flex:1 0 60px;min-width:0;overflow-wrap:anywhere}#seq li button{padding:0 8px}#songMsg{color:var(--amber)}#songMsg:empty{display:none}
+#adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li span{flex:1}#songMsg{color:var(--amber)}#songMsg:empty{display:none}
 .two{display:flex;gap:8px;margin:8px 0}.two button{flex:1}.page button.big{min-height:64px;font-size:28px}#tTitle{margin:0;font-weight:400;font-size:14px}
 /* loop page */
 #edit{padding-bottom:6px}#edTitle{margin:0;font:400 14px D14,monospace;overflow:hidden;text-overflow:ellipsis}#edInfo{margin:0;font-size:14px;white-space:nowrap;text-align:right}#edHead0{height:40px;margin-top:-6px}
@@ -84,26 +84,6 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 #edRoots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#edRoots button{padding:0!important;font-size:14px}#edSay{margin:0;color:var(--amber);flex:1}
 #edHelp{margin:6px 0;color:var(--dim)}
 #noLoop{height:100%;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:18px}
-/* song list and chord sheet */
-/* on stage: the sheet looks like the scroller, with the pedal as a strip underneath */
-.pedal.stage{padding:env(safe-area-inset-top) 0 0;gap:0;max-height:none;border-radius:0;background:#000;box-shadow:none}.stage::before,.stage::after,.stage h1,.stage .tabs{display:none!important}
-.stage .glass{border-radius:0;box-shadow:none;background:#000}.stage .glass::after{display:none}
-.stage .controls{gap:8px;padding:10px 14px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:url(texture.png) 0 0/128px,linear-gradient(165deg,#d3202a,#a90f1a 45%,#7d0811);box-shadow:inset 0 2px 2px #ff8a8a,0 -4px 14px rgba(0,0,0,.6)}
-.stage .stomps{row-gap:5px}.stage .stomps button{width:62px;height:66px}.stage .stomps button::before{width:62px;height:54px;background:linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da)}.stage .stomps button::after{left:10px;bottom:6px;width:42px;height:42px}.stage .stomps i{left:25px;top:-3px}.stage .stomps .lab{line-height:22px}.stage .stomps::before{height:22px}
-#pgWords{--mint:#7cffb2;display:flex;flex-direction:column;padding:0;overflow:hidden;background:#000;color:#f2f4f7;font-family:-apple-system,system-ui,sans-serif;font-weight:400;container-type:size}
-#pgWords button,#pgWords select{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px;font-weight:400}#pgWords button.sel{background:linear-gradient(135deg,#8dffb8,#35dcd0)!important;border-color:transparent!important;color:#001a0d!important;font-weight:700}
-#wTop,#wTools{display:flex;gap:6px;align-items:center;padding:6px 8px}#wTop{border-bottom:1px solid #1b1f25}#wBack{min-width:40px;font-size:24px;line-height:1}
-#wTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;padding-left:4px}
-#wNow{display:flex;justify-content:space-between;gap:10px;padding:6px 14px;font-size:15px;background:#0a1f14;color:var(--mint)}#wSay{overflow:hidden;text-overflow:ellipsis}#wBar{color:#8b93a1;white-space:nowrap}
-#wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px}#wIn{padding:6px 0 45cqh;line-height:1.3;font-weight:500}
-#wIn .ln{padding:2px 6px;border-radius:8px;cursor:pointer}#wIn .ln.on{background:#0a1f14;box-shadow:inset 3px 0 0 var(--mint)}#wIn .w,#wIn .c{display:inline-block;vertical-align:bottom;white-space:pre}
-#wIn .c b{display:block;width:max-content;color:var(--mint);font-weight:700;min-height:1.3em;margin-right:.35em}#wIn .c b.on{color:#001a0d;background:var(--mint);border-radius:4px;box-shadow:0 0 0 2px var(--mint)}
-#wIn .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:#8b93a1;font-weight:700;font-size:17px}#wIn .sec span{flex:1;min-width:0}#wIn .sec button{font-size:14px}#wIn .out{opacity:.4}
-#wIn .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:#8b93a1}#wIn .gap{height:.6em}#wIn .gap+.gap,#wIn .sec+.gap{display:none}
-#wTools{border-top:1px solid #1b1f25}#wTools button,#wTools select{flex:1;min-width:0;white-space:nowrap;padding:0 6px}#wTools{flex-wrap:wrap}#wTools[hidden]{display:none}#wTools #wMode{flex:1 1 55%}#wTools #wSave{flex:1 1 30%}#wTools #wSpeed{flex:2 1 40%}
-#pgSet select,#sFields select,#pgPaste textarea{border:1px solid #8a2a22;border-radius:6px;background:#2a0706;color:var(--soft);padding:0 6px;height:42px;min-width:0}
-#pgPaste textarea{width:100%;height:max(120px,45cqh);padding:8px;font:16px/1.35 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto;resize:none}#pgPaste{container-type:size}
-#pgSet .item span{flex:1;min-width:0}#pgSet .item em{display:block;font-style:normal;font-size:14px;color:var(--dim)}#pgSet .item.sel em{color:#120203}#pgSet select,#pgSet input{width:100%;margin:4px 0}
 /* the hardware */
 .controls{display:flex;flex-direction:column;gap:12px}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -125,7 +105,6 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 .stomps i.g{background:var(--green);box-shadow:0 0 9px 2px var(--green)}.stomps i.a{background:var(--amber);box-shadow:0 0 9px 2px var(--amber)}.stomps i.r{background:var(--red);box-shadow:0 0 9px 2px var(--red)}
 @media(max-height:639px){h1{display:none}.pedal{gap:10px;padding-top:calc(14px + env(safe-area-inset-top))}.pedal::before,.pedal::after{display:none}.controls{gap:9px}}
 @media(max-height:579px){.stomps button{width:62px;height:78px}.stomps button::before{width:62px;height:62px;background:linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da)}.stomps button::after{left:8px;bottom:8px;width:46px;height:46px}.stomps i{left:25px}}
-@media(orientation:landscape) and (max-height:500px){.pedal.stage{padding:0 0 0 env(safe-area-inset-left);gap:0}.stage .controls{width:300px;justify-content:flex-end;border-radius:18px 0 0 18px}}
 @media(orientation:landscape) and (max-height:500px){.pedal{max-width:900px;flex-direction:row;gap:18px;padding:14px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left))}.controls{width:350px;justify-content:space-between}}
 </style></head><body>
 <main class="pedal">
@@ -152,16 +131,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <div id="edFix" hidden><div id="edRoots"></div><div class="edRow" id="edTypes"></div>
 <div class="edRow"><button id="edAll" hidden></button></div>
 <div class="edRow"><span>Starts</span><button id="edS0" aria-label="Chord starts earlier">&#9664;</button><button id="edS1" aria-label="Chord starts later">&#9654;</button><span>Ends</span><button id="edE0" aria-label="Chord ends earlier">&#9664;</button><button id="edE1" aria-label="Chord ends later">&#9654;</button></div></div></div>
-<div id="pgSet" class="page" hidden></div>
-<div id="pgWords" class="page" hidden>
-<div id="wTop"><button id="wBack" aria-label="Back to the song list">&#8249;</button><b id="wTitle"></b><button id="wEdit">Edit</button><button id="wBand" aria-expanded="false">Band</button></div>
-<div id="wNow" role="status"><span id="wSay"></span><span id="wBar"></span></div>
-<div id="wBox"><div id="wIn"></div></div>
-<div id="wTools" hidden><select id="wMode" aria-label="What the sheet follows"></select><button id="wSave">Save band</button><select id="wSpeed" aria-label="Speed"></select><button id="wLess" aria-label="Smaller words">A&minus;</button><button id="wMore" aria-label="Bigger words">A+</button></div></div>
-<div id="pgPaste" class="page" hidden></div>
 <div id="songSheet" class="page" hidden>
-<div class="two"><button id="sBack"></button><button id="sText">Edit words and chords</button></div>
-<div id="sFields"></div>
 <label class="item">Play my song when I press START<input type="checkbox" id="songOn"></label>
 <p id="songMsg" role="status"></p><h2>Parts</h2><p>Type one chord per bar: D C G D. Use a comma for two in a bar: G,D</p><div id="parts"></div><button id="addPart">Add a part</button>
 <h2>Order</h2><p>Tap a part to add it to the end.</p><div id="adders"></div><ol id="seq"></ol></div>
@@ -174,8 +144,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 <label class="item">Tidy loops<input type="checkbox" id="smart" checked></label>
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
 <p>Natural keeps the sound of your own amp, or an acoustic. The amp settings are for an electric plugged straight in.</p>
-<label class="item">Audio device<select id="dev"><option>Turn on first</option></select></label>
-<label class="item">My guitar is on<select id="side"><option value="">Whichever is louder</option><option value="0">Input 1</option><option value="1">Input 2</option></select></label>
+<label class="item">Guitar input<select id="dev"><option>Turn on first</option></select></label>
 <label class="item">Noise gate<input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" class="bar"></label><p id="inTxt">Raise the gate if the band reacts to noise. Lower it if soft playing is missed.</p>
 <button class="item" id="teach">Teach the bass your taste<small>Open</small></button>
 <button class="item" id="sounds">Use your own sounds<small>Open</small></button></div>
@@ -226,7 +195,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--red);background:n
 </div>
 </main>
 <input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="vLoop" type="range" min="0" max="1.5" step="0.05" value="1" hidden><select id="feel" hidden></select>
-<script src="bass-lines.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script>
+<script src="bass-lines.js"></script>
 <script>
 const SEVENTH=0.45,WINDOW=6144;
 // Whole-chord detection: energy per note name, compared with major, minor and 7th shapes.
@@ -506,7 +475,6 @@ async function open(id){
   if(startTape.node)startTape.node.disconnect();startTape();
   const rate=stream.getAudioTracks()[0].getSettings().sampleRate||ctx.sampleRate;
   if(Math.min(rate,ctx.sampleRate)<32000)$('msg').textContent='This input is phone-call quality. Bluetooth does that: use a cable or the built-in mic.';
-  if(window.Songs)Songs.micOpen();
 }
 $('on').onclick=async()=>{
   try{
@@ -521,16 +489,15 @@ $('on').onclick=async()=>{
   }catch(e){$('msg').textContent='Could not open audio: '+e.message;}
 };
 $('dev').onchange=()=>open($('dev').value);
-try{$('side').value=localStorage.getItem('followband.side')||'';}catch(e){}$('side').onchange=()=>{try{localStorage.setItem('followband.side',$('side').value);}catch(e){}};
 function listen(){
   const read=x=>{const d=x.data||(x.data=new Float32Array(x.fftSize));x.getFloatTimeDomainData(d);let s=0;for(const v of d)s+=v*v;return {d,rms:Math.sqrt(s/d.length)};};
-  const one=read(an),two=read(an2),side=$('side').value,use=(side?side==='1':two.rms>one.rms)?two:one,b=use.d,rms=use.rms;
-  if(side)channel=+side;else if(rms>+$('gate').value&&Math.max(one.rms,two.rms)>1.4*Math.min(one.rms,two.rms))channel=use===two?1:0; // near-equal inputs must not flip back and forth in the recording
+  const one=read(an),two=read(an2),use=two.rms>one.rms?two:one,b=use.d,rms=use.rms;
+  if(rms>+$('gate').value&&Math.max(one.rms,two.rms)>1.4*Math.min(one.rms,two.rms))channel=use===two?1:0; // near-equal inputs must not flip back and forth in the recording
   // if no chord has been named for a few seconds, show what is coming in
   if(songActive()&&playing)$('msg').textContent='';
   else if(stream&&ctx.currentTime-seen>3){
     $('msg').textContent=rms<+$('gate').value?'Too quiet to hear':'Listening for a chord';}
-  if(page==='setup'){const n=x=>Math.round(x*1000);$('inTxt').textContent='Input 1: '+n(one.rms)+', input 2: '+n(two.rms)+', gate: '+n(+$('gate').value)+'. '+(one.rms&&!two.rms?'This device is only giving the app input 1.':one.rms>0.002&&Math.abs(one.rms-two.rms)<one.rms*0.001?'Both inputs sound the same, so this device is mixing them.':'Set the gate below your softest strum and above the noise.');}
+  if(page==='setup'){const n=x=>Math.round(x*1000);$('inTxt').textContent='Input 1: '+n(one.rms)+', input 2: '+n(two.rms)+', gate: '+n(+$('gate').value)+'. Set the gate below your softest strum and above the noise.';}
   $('lvl').style.setProperty('--v',Math.min(1,rms/0.3).toFixed(2));
   let r=0;for(let i=b.length-2048;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/2048);
   if(r>+$('gate').value&&r>quiet*1.35){strum=ctx.currentTime;heard=[];if(strum-freed>0.25){settled='';freed=strum;}strums.push({t:strum-delay()-0.03,level:r});if(strums.length>200)strums.shift();} // sudden rise in level = a new strum
@@ -665,7 +632,7 @@ const bpmNow=()=>Math.min(200,Math.max(50,(tempo.exact&&tempo.shown===$('bpm').v
 const beatLen=()=>/6\/8/.test($('feel').value)?6:4;
 const wrap=(x,size)=>x-Math.round(x/size)*size;
 // loops and recorded parts only line up at their own tempo, so the band holds still for them
-const holdTempo=()=>!$('follow').checked||!!lesson||loop.state!=='off'||!!ed||!!recPart||!!(window.Songs&&Songs.hold())||(songActive()&&playing&&(!run.plan[run.sec]||!!run.plan[run.sec].take));
+const holdTempo=()=>!$('follow').checked||!!lesson||loop.state!=='off'||!!ed||!!recPart||(songActive()&&playing&&(!run.plan[run.sec]||!!run.plan[run.sec].take));
 function setTempo(bpm){tempo.exact=Math.min(200,Math.max(50,bpm));tempo.shown=$('bpm').value=String(Math.round(tempo.exact));}
 function followTempo(){
   const now=ctx.currentTime;
@@ -839,7 +806,6 @@ function showCount(){
 }
 setInterval(showCount,50);
 function pressLoop(){
-  if(window.Songs&&Songs.deaf()){Songs.say('Voice is using the microphone, so no loops.');return;}
   if(!ctx||!tape){$('msg').textContent='Tap the screen to turn on first.';return;}
   if(lesson)show('play');
   if(songActive()){$('msg').textContent='Turn off Play my song to use the looper.';return;}
@@ -945,14 +911,12 @@ function loopStep(t,i,len,six){
 // ---- Song builder: parts are typed chord charts, the sequence is the order they play in
 let song={on:false,parts:[{id:1,name:'Verse',chords:'D C G D',style:''},{id:2,name:'Chorus',chords:'G D A D',style:''}],seq:[{id:1,reps:2},{id:2,reps:1}]};
 try{const x=JSON.parse(localStorage.getItem('followband.song'));if(x&&x.parts&&x.seq)song=x;}catch(e){}
-const save=()=>{try{localStorage.setItem('followband.song',JSON.stringify(song));}catch(e){}if(window.Songs)Songs.keep();};
-// a song's chords are written as you finger them; a capo or tuning down moves what is heard by this many semitones
-const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+by+20)%12};
+const save=()=>{try{localStorage.setItem('followband.song',JSON.stringify(song));}catch(e){}};
 let recPart=null,base=null;const takes={};
 const songActive=()=>song.on&&!recPart&&!ed&&!lesson;
 const MIX=['vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
-function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;}
+function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];$('pad').checked=!!m.pad;}
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
   if(x)takes[part.id]={...x,buf:takeSound(x)};}catch(e){}}}
 async function recordPart(part){
@@ -965,7 +929,7 @@ async function recordPart(part){
 // the recording is finished: keep the audio, chords and strum feel with the part
 function keepTake(part,end){
   const len=P[$('feel').value].n,bars=Math.round(loop.chart.length/len),six=loop.six,late=delay(),t0=loop.t0,grooves=loop.grooves.slice(0,bars),chart=loop.chart.slice();
-  let last='';const name=c=>c&&c.root!==null?(last=chordName(moved(c,-capo()))):last;
+  let last='';const name=c=>c&&c.root!==null?(last=NAMES[c.root%12]+c.type):last;
   const text=[...Array(bars).keys()].map(b=>{const x=name(chart[b*len+Math.floor(len*0.3)]),y=name(chart[b*len+Math.floor(len*0.8)]);return x&&y&&x!==y?x+','+y:y||x;}).join(' ');
   const bpm=Math.round(150/six)/10,mix=snap();
   later(end+late+0.3,async()=>{
@@ -985,27 +949,21 @@ function parseChord(s){
 const barsOf=text=>text.trim().split(/[\s|]+/).filter(Boolean).map(b=>b.split(',').filter(Boolean).map(parseChord)).filter(b=>b.length&&b.every(Boolean));
 const badOf=text=>text.trim().split(/[\s|,]+/).filter(c=>c&&!parseChord(c));
 function makePlan(){
-  return song.seq.map((s,at)=>{const part=song.parts.find(x=>x.id===s.id);if(!part)return null;
-    const one=barsOf(part.chords).map(b=>b.map(c=>moved(c,capo())));if(!one.length)return null;
-    return {at,one,bpm:part.bpm,name:part.name||'Part',style:part.style,mix:part.mix,take:takes[part.id],size:one.length,bars:Array(s.reps).fill(one).flat()};}).filter(Boolean);
+  return song.seq.map(s=>{const part=song.parts.find(x=>x.id===s.id);if(!part)return null;
+    const one=barsOf(part.chords);if(!one.length)return null;
+    return {name:part.name||'Part',style:part.style,mix:part.mix,take:takes[part.id],size:one.length,bars:Array(s.reps).fill(one).flat()};}).filter(Boolean);
 }
-// knobs, instruments and styles you change while a song plays stay changed, over whatever its parts ask for
-function myChanges(){if(!run.put)return;const now=snap();for(const k in now)if(now[k]!==run.put[k])run.mine[k]=now[k];run.put=now;}
 // called on each bar line while a song plays
 function songBar(t){
   if(run.cur){
     run.bar++;
-    if(run.cue){Object.assign(run,run.cue);run.skip=false;}
-    else if(run.skip){run.sec++;run.bar=0;run.rep=false;}
+    if(run.skip){run.sec++;run.bar=0;run.rep=false;}
     else if(run.bar>=run.plan[run.sec].bars.length){if(!run.rep)run.sec++;run.bar=0;}
   }
-  run.skip=false;run.cue=null;const sec=run.plan[run.sec];
+  run.skip=false;const sec=run.plan[run.sec];
   if(!sec)return false;
-  myChanges();apply(base);apply(sec.mix);
+  apply(base);apply(sec.mix);
   if(sec.style&&P[sec.style])$('feel').value=sec.style;
-  apply(run.mine);run.put=snap();
-  if(window.Songs&&run.toned!==run.sec&&!sec.take)Songs.tempoFor(sec);run.toned=run.sec;
-  if(window.Songs&&run.cur&&run.bar===0)Songs.again();
   if(sec.take){
     $('bpm').value=Math.round(sec.take.bpm); // recorded audio only lines up at its own tempo
     if(sec.take.play&&run.bar%sec.take.bars===0){
@@ -1029,7 +987,6 @@ function showSong(step16=0,len=16){
   const ahead=[...(run.cur||bars[0]).slice(at+1),...bars.slice(run.bar+1).flat()];
   const after=run.rep&&!run.skip?sec:run.plan[run.sec+1];
   if(after)ahead.push(...after.bars.flat());
-  if(window.Songs)Songs.mark(sec,run.bar,at);
   if(run.skip)ahead.splice(0,ahead.length,...(run.plan[run.sec+1]?run.plan[run.sec+1].bars.flat():[]));
   const nx=ahead.find(c=>c.name!==now.name);
   $('partNow').textContent=sec.name;$('barNow').textContent='bar '+(run.bar+1)+' of '+bars.length;
@@ -1127,7 +1084,7 @@ function takeClip(part){
   const c={data:full?full.data:t.data,pre:(full||t).pre,post:(full||t).post,rate:t.rate,six:full&&full.six||now,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:Object.keys(P).find(k=>P[k].n===len),
     chart:full?full.chart.slice():Array(size).fill({root:null,type:''}),grooves:full?full.grooves:t.grooves,from:full?full.from:0,to:full?full.to:size,pace:full&&full.pace||1};
   if(typed.length)c.chart.forEach((_,i)=>{const at=Math.floor((i+0.5-c.from)*size/(c.to-c.from));if(at<0||at>=size)return;
-    const b=typed[Math.floor(at/len)%typed.length],x=b[Math.floor(at%len*b.length/len)];const y=moved(x,capo());c.chart[i]={root:y.root,type:y.type};});
+    const b=typed[Math.floor(at/len)%typed.length],x=b[Math.floor(at%len*b.length/len)];c.chart[i]={root:x.root,type:x.type};});
   return c;
 }
 // one bar as text, with as few commas as say it exactly
@@ -1137,7 +1094,7 @@ function barText(bar){
 }
 async function saveTake(){
   const {clip:c,part,trimmed}=ed,old=takes[part.id],{steps,six,chart:heard,grooves}=played(c),bars=Math.ceil(steps/c.len),chart=fillStart(heard),words=[];
-  if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>moved(chart[Math.min(a+i,steps-1)],-capo()))));
+  if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>chart[Math.min(a+i,steps-1)])));
   if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
   const rec={...clipPart(c),rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,play:old.play};
   if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,pre:c.pre,post:c.post,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
@@ -1424,15 +1381,15 @@ function endSong(t){
   const all=run.plan.flatMap(s=>s.bars.flat()),last=all[all.length-1],home=all[0],c=run.key!==null&&home.root%12===run.key&&!BassLines.same(home,last)&&[5,7].includes((last.root-home.root+12)%12)?home:last;
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
-function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];next=startBeat();
-    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
-      if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
+function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(base){apply(base);if(recPart&&loop.state==='off'){}base=null;}recPart=null;}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];next=startBeat();
+    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=null;run.short=run.six=0;
+      if(!run.plan.length){playing=false;$('msg').textContent='Your sequence is empty. Open Song to build one.';return;}
       next=ctx.currentTime+3;loop.target=next;clickIn(next);showSong();}
   }else showSong();}
 function tap(){const n=performance.now();if(taps.length&&n-taps[taps.length-1]>1500)taps=[];taps.push(n);taps=taps.slice(-4);if(taps.length>1)$('bpm').value=Math.round(60000*(taps.length-1)/(n-taps[0]));}
 $('go').onclick=()=>ctx&&stream?toggle():$('on').click();$('loop').onclick=()=>ctx&&stream?pressLoop():$('on').click();$('skip').onclick=pressSkip;$('rep').onclick=pressRep;
 $('songOn').onchange=e=>{if(playing)toggle();stopLoop();song.on=e.target.checked;save();};
-$('addPart').onclick=()=>{song.parts.push({id:Date.now(),name:'Part '+(song.parts.length+1),chords:'',style:''});save();drawSong();};$('tap').onclick=()=>window.Songs&&Songs.tapped()||tap();$('fill').onclick=()=>fillReq=true;
+$('addPart').onclick=()=>{song.parts.push({id:Date.now(),name:'Part '+(song.parts.length+1),chords:'',style:''});save();drawSong();};$('tap').onclick=tap;$('fill').onclick=()=>fillReq=true;
 addEventListener('keydown',e=>{if(e.repeat||(e.target.matches&&e.target.matches('input,select,textarea')))return;const k=e.key.toLowerCase();if(ed){if(k===' '){e.preventDefault();edPlay();}return;}if(k===' '){e.preventDefault();toggle();}else if(k==='t')tap();else if(k==='f')fillReq=true;else if(k==='l')pressLoop();else if(k==='n')pressSkip();else if(k==='r')pressRep();});
 document.querySelectorAll('button').forEach(b=>b.addEventListener('mouseup',()=>b.blur()));
 // ---- Teach the bass: two lines over the same chords, you say which is better
@@ -1464,20 +1421,20 @@ $('tA').onclick=()=>hearSide(0);$('tB').onclick=()=>hearSide(1);$('tPickA').oncl
 $('tUndo').onclick=()=>{taste=JSON.parse(lesson.undo.pop());keepTaste();lessonShow();};
 $('tReset').onclick=()=>{lesson.undo.push(JSON.stringify(taste));taste=BassLines.newTaste();keepTaste();lessonShow();};
 // ---- The face of the pedal: pages on the screen, chord digits, lights, knobs
-const PAGES={play:'pgPlay',style:'pgStyle',loop:'pgLoop',song:'songSheet',setup:'pgSetup',sounds:'sheet',teach:'pgTeach',set:'pgSet',words:'pgWords',paste:'pgPaste'};
+const PAGES={play:'pgPlay',style:'pgStyle',loop:'pgLoop',song:'songSheet',setup:'pgSetup',sounds:'sheet',teach:'pgTeach'};
 const clipReady=()=>loop.clip&&!['armed','rec','closing'].includes(loop.state);
 function show(to){
   if(ed&&to!=='loop'){closeEdit(to);return;}
   if(lesson&&to!=='teach')endLesson();
   page=to;if(to==='loop'&&!ed&&clipReady()){openEdit(loop.clip);return;}
-  if(to==='song')drawSong();if(window.Songs)Songs.shown(to);
+  if(to==='song')drawSong();
   view();if(to==='style'){const s=document.querySelector('#pgStyle .sel');if(s)s.scrollIntoView({block:'center'});}
 }
 // while a loop is open, the knobs and footswitches trim it; while a chord is being fixed, the screen takes the knobs' space
 function view(){
   for(const k in PAGES)$(PAGES[k]).hidden=k!==page||(k==='loop'&&!!ed);
-  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||(page==='words'&&!(window.Songs&&Songs.drawer()));document.querySelector('.pedal').classList.toggle('stage',page==='words');$('trim').hidden=!ed||!!ed.sel;
-  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===(['sounds','teach'].includes(page)?'setup':['set','words','paste'].includes(page)?'song':page));
+  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed;$('trim').hidden=!ed||!!ed.sel;
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===(['sounds','teach'].includes(page)?'setup':page));
   for(const b of document.querySelectorAll('#pgStyle button'))b.classList.toggle('sel',b.dataset.style===$('feel').value);
 }
 // seven-segment digits can show A b C d E F G; sharps, minor and 7ths sit beside them
@@ -1493,7 +1450,7 @@ function lcd(node,name){
 lcd($('note'),'--');
 const styleParts=n=>{const m=/^(.*?)(?: \((.*?)(?: feel)?\))?$/.exec(n);return [m[1],m[2]||''];};
 $('pgStyle').append(...Object.keys(P).map(n=>{const [a,b]=styleParts(n),x=el('button',{className:'item',onclick:()=>{$('feel').value=n;$('feel').onchange();show('play');}},a,el('small',{textContent:b}));x.dataset.style=n;return x;}));
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>b.dataset.page==='song'&&window.Songs?Songs.tab():show(b.dataset.page));
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.page));
 $('styleBtn').onclick=()=>show('style');$('sounds').onclick=()=>show('sounds');$('close').onclick=()=>show('setup');$('teach').onclick=openLesson;$('tBack').onclick=()=>show('setup');
 const put=(id,k,v)=>{const n=$(id);if(n[k]!==v)n[k]=v;};
 const light=(id,c)=>{const i=$(id).firstElementChild;if(i.className!==c)i.className=c;};
@@ -1562,4 +1519,4 @@ $('edBack').onclick=()=>{ed.sel=null;ed.fixed=null;edDraw(true);};
 view();
 // iPhones ignore the page's own no-zoom setting, so refuse the gestures too
 for(const g of ['gesturestart','gesturechange','dblclick'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
-</script><script src="songs.js"></script></body></html>
+</script></body></html>
