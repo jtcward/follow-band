@@ -8,7 +8,7 @@ for(const kind of ['piano','honky','wurli','bells','sax','steel','fiddle'])for(c
   const {notes}=A.phrase({kind,chords,next,key,beat,sec,last:r%3?70:0,rnd});count++;if(!notes.length){none++;continue;}
   notes.forEach((x,k)=>{const c=at(x.i),P=A.PLAYERS[kind],to=notes[k+1];if(x.m<P.low||x.m>P.high)range++;
     if(x.main&&!A.fits(x.m,c))clash++;if(x.pair&&!A.fits(x.pair,c)&&(x.main||x.n>2))clash++;
-    if(!A.fits(x.m,c)&&!(to&&Math.abs(to.m-x.m)<=2&&x.n<=2))step++;});
+    if(!A.fits(x.m,c)&&!(to&&Math.abs(to.m-x.m)<=(kind==='sax'?3:2)&&x.n<=2))step++;});
   const e=notes[notes.length-1];if(next?e.i!==n:e.i>=n)land++;if(new Set(notes.map(x=>x.m)).size<2&&notes.length>2)dull++;
   if(r===1&&n===8&&sec===0.16)(shown[kind]=shown[kind]||[]).push(notes.map(x=>x.i+':'+x.m+(x.pair?'/'+x.pair:'')).join(' '));
 }

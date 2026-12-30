@@ -264,7 +264,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you turn the pedal on.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
-<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). The honky-tonk piano is made from that piano, the soft bell keys from its tine piano and marimba (MIT). Wurlitzer: EP200 recorded by Greg Sullivan (CC BY 3.0), shortened, levelled and warmed up. Saxophone: MTG Solo Saxophones, recorded by the Music Technology Group and prepared by kinwie (CC BY 4.0), shortened, levelled and softened. Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
+<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). The honky-tonk piano is made from that piano, the soft bell keys from its tine piano and marimba (MIT). Wurlitzer: EP200 recorded by Greg Sullivan (CC BY 3.0), shortened, levelled and warmed up. Saxophone: Sunset Sax by Geoffrey Plitt, made from Weresax by Karoryfer Samples (public domain). Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
 <label>Kick<input type="file" accept="audio/*,.wav" id="f_kick"></label>
 <label>Snare<input type="file" accept="audio/*,.wav" id="f_snare"></label>
 <label>Hi-hat / shaker<input type="file" accept="audio/*,.wav" id="f_hat"></label>
@@ -701,29 +701,57 @@ async function getPlayer(k){
     const r=await fetch('sounds/'+k+'.json');if(!r.ok)throw 0;
     players[k]=await Promise.all((await r.json()).notes.map(async x=>{const buf=await ctx.decodeAudioData(Uint8Array.from(atob(x.mp3),c=>c.charCodeAt(0)).buffer);
       const d=buf.getChannelData(0);let top=0,at=0;for(let i=0;i<d.length;i+=4)top=Math.max(top,Math.abs(d[i]));while(at<d.length&&Math.abs(d[at])<top*0.03)at++; // skip the silence that mp3 adds in front
-      return {m:x.m,soft:x.soft,rms:x.rms,buf,at:Math.max(0,at/buf.sampleRate-0.002)};}));
+      return {m:x.m,soft:x.soft,take:x.take,rms:x.rms,buf,at:Math.max(0,at/buf.sampleRate-0.002)};}));
   }catch(e){} // the simple synth sound stands in
+}
+// The saxophone. A held recording alone sounds like a machine, so everything a player does to a note is drawn by hand, 125 points a second:
+// how the pitch finds the note, wanders and shakes, how hard the breath pushes, and how the tone opens up when it does.
+function horn(t,m,len,v,how,from,out){
+  const R=Math.random,joined=from&&Math.abs(from-m)<=7,take=v<0.58?'soft':how.grit&&len<1.1?'grit':'plain',x=players.sax.filter(x=>x.take===take).reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a);
+  const rate=Math.pow(2,(m-x.m)/12),skip=joined?0.09+R()*0.05:0,whole=Math.min(len+(how.drop?0.16:0),(x.buf.duration-x.at-skip)/rate/1.03-0.06),N=Math.max(8,Math.ceil((whole+0.05)*125)),dt=(whole+0.05)/(N-1);
+  const pitch=new Float32Array(N),loud=new Float32Array(N),tone=new Float32Array(N),ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+  const scoop=joined?0.03:how.slide>0?Math.min(0.07+R()*0.07,len*0.45):how.slide<0?0.05:0.035,under=joined?(from-m)*100:how.slide>0?-how.slide*(75+R()*35):how.slide<0?-how.slide*100:-(20+R()*35);
+  const held=len>0.42,shake=Math.max(0.2,len*(0.3+R()*0.15)),deep=held?16+R()*16:0,cry=how.cry&&len>0.6?0.18+R()*0.12:0,f0=440*Math.pow(2,(m-69)/12);let ph=0,drift=0,aim=(R()-0.5)*12,air=0;
+  for(let k=0;k<N;k++){
+    const s=k*dt,u=Math.min(1,s/len);if(k%16===0)aim=(R()-0.5)*13;drift+=(aim-drift)*0.08;air+=((R()-0.5)*0.35-air)*0.25;
+    const open=ease((s-shake)/0.45);ph+=dt*2*Math.PI*(4.7+0.9*u+drift*0.03);const vib=held?open*Math.sin(ph):0;
+    let c=under*(how.slide<0&&!joined?1-ease((s-0.035)/0.03):1-ease(s/scoop))+drift+deep*(vib-0.35*open);
+    if(cry&&s>cry&&s<cry+0.3)c-=how.cry*Math.pow(Math.sin(Math.PI*(s-cry)/0.3),2);
+    if(how.drop&&s>len-0.1)c-=420*Math.pow((s-len+0.1)/0.26,1.6);
+    pitch[k]=rate*Math.pow(2,c/1200);
+    // tongue, settle, then push through a long note and run out of breath
+    let e=(joined?0.72+0.28*ease(s/0.035):0.35+0.65*ease(s/0.012))*(1-(joined?0.05:0.2)*ease((s-0.05)/0.1));
+    if(held)e*=1+0.24*ease((s-0.15)/(len*0.4))-0.82*ease((u-0.55)/0.45);
+    e*=1+vib*0.13+air*0.3;loud[k]=Math.max(0,e*(1-ease((s-whole+0.035)/(how.drop?0.075:0.05))));if(how.drop&&s>len-0.08)loud[k]*=1-0.6*ease((s-len+0.08)/0.24);
+    tone[k]=Math.min(11000,Math.max(900,f0*(1.6+10*Math.pow(v*e,1.6))+(how.grit?1500:0)+(joined?0:1800*Math.exp(-s/0.03))));
+  }
+  loud[N-1]=0;const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),z=ctx.createGain(),amp=GAIN.sax*Math.pow(v,1.25)/x.rms;f.type='lowpass';f.Q.value=0.4;g.gain.value=0;z.gain.value=amp;n.buffer=x.buf;
+  n.playbackRate.setValueCurveAtTime(pitch,t,whole+0.05);f.frequency.setValueCurveAtTime(tone,t,whole+0.05);g.gain.setValueCurveAtTime(loud,t,whole+0.05);
+  n.connect(f).connect(g).connect(z).connect(out);n.onended=()=>z.disconnect();n.start(t,x.at+skip);n.stop(t+whole+0.06);
+  if(!joined||v<0.58){ // the air you hear around the reed
+    const a=ctx.createBufferSource(),b=ctx.createBiquadFilter(),h=ctx.createGain();a.buffer=noise;b.type='bandpass';b.frequency.value=2600+R()*900;b.Q.value=0.6;const top=0.011*(0.6+0.5*R());
+    h.gain.setValueAtTime(0,t);h.gain.linearRampToValueAtTime(top,t+0.012);h.gain.setTargetAtTime(top*0.22,t+0.02,0.03);h.gain.setTargetAtTime(0,t+whole-0.03,0.02);a.loop=true;a.connect(b).connect(h).connect(out);a.onended=()=>h.disconnect();a.start(t,R());a.stop(t+whole+0.1);
+  }
+  return null;
 }
 // One note on an answer instrument. slide bends up into it from that many half steps below. from is the note just before, when this one
 // is joined to it: the fiddle stays on the same bow, the steel moves its bar. Returns its volume, to let go early.
-function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0,drop=false){
+function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0,how=null){
   t=Math.max(t,ctx.currentTime);if(samples[kind]){sample(kind,t,m,len,v,out);return null;}
+  if(kind==='sax'&&players.sax)return horn(t,m,len,v,how||{slide},from,out);
   const all=players[kind],key=KEYS.includes(kind);if(!all){voice(key?'piano':kind==='sax'?'fiddle':kind,t,m,len,v*(key?0.2:kind==='strings'?0.035:0.1));return null;}
   const list=all.some(x=>x.soft)?all.filter(x=>!!x.soft===v<0.75):all,x=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),n=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.pow(2,(m-x.m)/12);
-  n.buffer=x.buf;const r=n.playbackRate,steel=kind==='steel',fiddle=kind==='fiddle',sax=kind==='sax',joined=from&&Math.abs(from-m)<=(steel||sax?5:4);
-  const low=joined?rate*Math.pow(2,(from-m)/12):rate*Math.pow(2,-slide/12),wait=joined?0:steel?Math.min(0.13,len*0.25):0.03,go=joined?(steel?0.1:sax?0.022:0.035):sax?(slide<0?0.03:Math.min(0.13,len*0.4)):steel?Math.min(0.2,len*0.35):0.09;
+  n.buffer=x.buf;const r=n.playbackRate,steel=kind==='steel',fiddle=kind==='fiddle',joined=from&&Math.abs(from-m)<=(steel?5:4);
+  const low=joined?rate*Math.pow(2,(from-m)/12):rate*Math.pow(2,-slide/12),wait=joined?0:steel?Math.min(0.13,len*0.25):0.03,go=joined?(steel?0.1:0.035):steel?Math.min(0.2,len*0.35):0.09;
   r.setValueAtTime(low,t);if(low!==rate){r.setValueAtTime(low,t+wait);r.exponentialRampToValueAtTime(rate,t+wait+go);}
   if(steel&&len>0.5){const l=ctx.createOscillator(),d=ctx.createGain(),on=t+Math.max(0.3,wait+go+0.05);l.frequency.value=5.6;d.gain.setValueAtTime(0,on);d.gain.linearRampToValueAtTime(rate*0.0085,on+0.35);l.connect(d).connect(r);l.start(on);l.stop(t+len+1.6);} // the bar shakes once the note has settled
-  if(sax&&len>0.45){const l=ctx.createOscillator(),d=ctx.createGain(),on=t+Math.min(0.55,len*0.45);l.frequency.value=5.1;d.gain.setValueAtTime(0,on);d.gain.linearRampToValueAtTime(rate*0.0075,on+0.5);l.connect(d).connect(r);l.start(on);l.stop(t+len+0.5);} // a held note starts straight, then the vibrato opens up
-  if(sax&&drop&&len>0.5){r.setValueAtTime(rate,t+len-0.16);r.exponentialRampToValueAtTime(rate*0.8,t+len+0.12);}
-  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise=key?0.002:{sax:joined?0.02:0.028,steel:0.03,fiddle:joined?0.03:0.02,strings:0.25}[kind],fall={sax:0.05,piano:0.09,honky:0.09,wurli:0.08,bells:0.3,steel:0.2,fiddle:0.045,strings:0.22}[kind],a=g.gain;
+  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise=key?0.002:{steel:0.03,fiddle:joined?0.03:0.02,strings:0.25}[kind],fall={piano:0.09,honky:0.09,wurli:0.08,bells:0.3,steel:0.2,fiddle:0.045,strings:0.22}[kind],a=g.gain;
   a.setValueAtTime(0,t);
   if(steel){a.linearRampToValueAtTime(amp*(joined?0.8:0.5),t+rise);a.linearRampToValueAtTime(amp,t+Math.min(0.16,rise+len*0.4));} // the foot swells the volume just after the pick
   else if(fiddle&&len>0.45){a.linearRampToValueAtTime(amp*0.85,t+rise);a.linearRampToValueAtTime(amp*1.1,t+len*0.45);a.linearRampToValueAtTime(amp*0.7,t+len);} // the bow leans in, then eases off
-  else if(sax){a.linearRampToValueAtTime(amp*0.85,t+rise);if(len>0.45){a.linearRampToValueAtTime(amp*1.08,t+len*0.4);a.linearRampToValueAtTime(amp*0.55,t+len);}else a.linearRampToValueAtTime(amp,t+rise+0.05);} // breath swells, then runs out
   else a.linearRampToValueAtTime(amp,t+rise);
   a.setTargetAtTime(0,t+Math.max(rise,len),fall);
-  n.connect(g).connect(kind==='wurli'&&out===bus.lead?wobble:out);n.onended=()=>g.disconnect();n.start(t,x.at+(fiddle?(joined?0.32:0.05):sax&&joined?0.3:0));n.stop(t+len+fall*7);return g;
+  n.connect(g).connect(kind==='wurli'&&out===bus.lead?wobble:out);n.onended=()=>g.disconnect();n.start(t,x.at+(fiddle?(joined?0.32:0.05):0));n.stop(t+len+fall*7);return g;
 }
 // The answer is written when its turn comes, from the chords it will be played over, and checked again note by note
 let solo=null,soloEnd=0,soloBeat=null,padNow=null;
@@ -736,7 +764,7 @@ function extras(t,i,len,six){
     padNow={c,m,g:m.map(n=>answerNote('strings',t,n,six*(len-i)+0.1,1,0,bus.pad))};
   }
   const kind=$('lead').value;if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.16:kind==='bells'?0.09:kind==='sax'?0.1:0,t,0.05);if(!kind){solo=null;return;}
-  const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*(kind==='honky'?3:2)),bars=loop.chart.length/len;
+  const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*(kind==='honky'||kind==='sax'&&six<0.16?3:2)),bars=loop.chart.length/len;
   const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
   if(i===from&&mine&&is&&!lesson&&!($('when').value==='pause'&&ctx.currentTime-strum<six*5)){
     const chords=Array.from({length:len-from},(_,k)=>{const x=o?o.now[from+k]:c;return x.root===null?c:x;}),after=o&&o.next&&o.next.root!==null?o.next:null;
@@ -750,7 +778,7 @@ function extras(t,i,len,six){
   if(!Answer.fits(m,c)&&!(x.blue&&Answer.same(x.c,c))&&(x.main||!Answer.scale(c,o?o.key:null).has(m%12)))m=Answer.snap(m,c); // the chord is not the one it was written for
   if(pair&&(m!==x.m||x.main&&!Answer.fits(pair,c)))pair=Answer.under(m,c);
   if(x.main)for(let k=1;k<n;k++){const y=ahead(k);if(y&&y.root!==null&&!Answer.fits(m,y)){n=k;break;}} // let go when the chord moves on
-  const at=t+0.006+gauss()*0.004,time=six*n*(x.main?0.96:1.02);
+  const at=t+(kind==='sax'?0.016+Math.abs(gauss())*0.012:0.006+gauss()*0.004),time=six*n*(x.main?0.96:1.02);
   const keys=KEYS.includes(kind),v2=x.v*(kind==='steel'?0.85:0.72);
   if(x.gliss){ // a rush up the scale into the next note
     const s=Answer.scale(c,o?o.key:null),run=[];for(let y=m;y<x.gliss;y++)if(s.has(y%12))run.push(y);
@@ -764,8 +792,8 @@ function extras(t,i,len,six){
   if(keys&&x.slide&&m===x.m){answerNote(kind,at-0.01,m-x.slide,0.05,x.v*0.7);answerNote(kind,at+0.05,m,time-0.05,x.v);}
   else{
     // a fiddler takes two or three notes on one bow; a steel player slides the bar between nearby notes
-    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='sax'?me.bow<4&&!x.slide:kind==='steel'&&Math.abs(me.was-m)<=2&&!x.slide);me.bow=join?me.bow+1:0;
-    answerNote(kind,at,m,time,x.v,join?0:x.slide,bus.lead,join?me.was:0,x.drop);me.was=m;me.till=x.i+n;
+    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='sax'?me.bow<3&&!x.slide&&!x.grit:kind==='steel'&&Math.abs(me.was-m)<=2&&!x.slide);me.bow=join?me.bow+1:0;
+    answerNote(kind,at,m,time,x.v,join?0:x.slide,bus.lead,join?me.was:0,x);me.was=m;me.till=x.i+n;
   }
   if(x.full&&pair){const low=Answer.under(pair,c);if(low)answerNote(kind,at+0.002,low,time,x.v*0.62);}
   if(pair&&x.crush){answerNote(kind,at-0.008,pair-1,0.045,v2*0.75);answerNote(kind,at+0.04,pair,time-0.04,v2);}

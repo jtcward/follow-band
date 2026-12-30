@@ -28,14 +28,14 @@ const PLAYERS={
   honky:{low:62,high:88,mid:76,beat:[[0,2],[0,2],[0,1,2],[0,2,3]],quick:[[0,1,2,3],[0,1,2],[0,2,3]],six:[[0,2,4],[0,2,4],[0,2,3,4]],pair:0.65,slip:0.85,end:2,roll:0.22},
   wurli:{low:57,high:76,mid:67,beat:[[0,3],[0],[0,2],[0,3]],quick:[[0,3],[0,1,3]],six:[[0,4],[0,2,4],[0]],pair:0.6,slip:0.3,end:2,full:true},
   bells:{low:67,high:88,mid:77,beat:[[0],[0,2],[0]],quick:[[0,2],[0]],six:[[0],[0,4],[0,2,4]],pair:0.45,slip:0,end:3},
-  sax:{low:55,high:77,mid:69,beat:[[0,2],[0],[0,3],[0,2,3]],quick:[[0,1,2],[0,2,3],[0,1,2,3]],six:[[0,2,4],[0,4],[0]],pair:0,end:3.5,sweet:true},
+  sax:{low:57,high:81,mid:71,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:0,end:3.5},
   steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
   fiddle:{low:62,high:83,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.6}};
 // o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
 // beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
-// sweet: steer the passing notes to the five that always sound sweet over the chord.
-// Gives {notes:[{i,n,m,v,main,slide,drop,pair,crush,blue,gliss,roll}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
+// Gives {notes:[{i,n,m,v,main,slide,pair,crush,blue,gliss,roll}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
 function phrase(o){
+  if(o.kind==='sax'){const got=blow(o);if(got)return got;}
   if(o.kind==='honky'&&o.beat===4){const got=barrel(o);if(got)return got;}
   const P=PLAYERS[o.kind]||PLAYERS.piano,rnd=o.rnd||Math.random,pick=a=>a[Math.floor(rnd()*a.length)],n=o.chords.length,beat=o.beat;
   const chordAt=i=>i<n?o.chords[i]:o.next,quick=o.sec>0.1;
@@ -62,7 +62,7 @@ function phrase(o){
     for(let k=N-1;k>=0&&ok;k--)if(line[k]===null){
       const c=chordAt(rhythm[k]),s=scale(c,o.key),to=line[k+1];let before=k-1;while(before>0&&line[before]===null)before--;
       const back=line[before],way=back===to?(rnd()<0.5?1:-1):Math.sign(back-to),got=[];
-      for(let d=1;d<=5;d++)for(const w of [1,-1]){const m=to+d*w;if(m<P.low||m>P.high||!s.has(mod(m,12)))continue;if(d<=2||fits(m,c))got.push([m,(w===way?3-d*0.4:1-d*0.4)-(P.sweet&&[5,11].includes(mod(m-c.root,12))?1.6:0)]);}
+      for(let d=1;d<=5;d++)for(const w of [1,-1]){const m=to+d*w;if(m<P.low||m>P.high||!s.has(mod(m,12)))continue;if(d<=2||fits(m,c))got.push([m,w===way?3-d*0.4:1-d*0.4]);}
       if(!got.length){ok=false;break;}
       got.sort((a,b)=>b[1]-a[1]);line[k]=got[Math.min(got.length-1,Math.floor(rnd()*rnd()*3))][0];
     }
@@ -81,7 +81,6 @@ function phrase(o){
     if(main[k]&&len>=2){
       const up=(c.root!==null)&&mod(m-c.root,12),third=up===3||up===4;
       if(o.kind==='steel'&&(third||rnd()<(end?0.6:0.3)))x.slide=up===3?1:2;
-      if(o.kind==='sax'){if(end||k===0||rnd()<0.3)x.slide=up===4||rnd()<0.6?1:2;else if(rnd()<0.2&&scale(c,o.key).has(mod(m+2,12)))x.slide=-2;if(end&&rnd()<0.3)x.drop=true;} // scooped into, or flicked from the note above; sometimes the last one falls away
       if(o.kind==='fiddle'&&(end||rnd()<0.35))x.slide=1;
       if(P.slip&&up===4&&rnd()<P.slip)x.slide=2; // the slip note: the one below, crushed into the third
       if(P.pair&&rnd()<(end?1:P.pair))x.pair=under(m,c);
@@ -133,6 +132,42 @@ function barrel(o){
   }
   if(last.pair&&rnd()<P.roll)last.roll=true;else last.full=rnd()<0.6;
   return {rhythm:cells,notes:notes.map(({c,...x})=>({...x,...(x.blue?{c}:{}),v:Math.min(1,(x.i===end?0.9:x.i%4===0?0.86:x.pair?0.77:0.68)+(rnd()-0.5)*0.08)}))};
+}
+// ---- Saxophone: short sung phrases. Each beat is one of these: [16th, half steps above the chord's root, how it is played]
+// s scooped into, g flicked from the note above, c cries (sags and comes back), a leaned on, q half swallowed
+const HORN={4:{hold:[[0,12,'s']],sob:[[0,16,'sc']],rise:[[0,7],[2,9],[3,12,'a']],run:[[0,7,'q'],[1,9],[2,12],[3,14]],turn:[[0,16,'a'],[1,14],[2,12],[3,9,'q']],late:[[1,9,'q'],[2,12,'sa']],
+    push:[[0,12],[3,14,'a']],fall:[[0,12,'g'],[2,9],[3,7,'q']],blue:[[0,7,'a'],[2,3],[3,2,'q']],lean:[[0,14,'s'],[2,12]],sigh:[[0,17,'a'],[2,16]],talk:[[0,12,'a'],[1,12,'q'],[3,14]],rest:[[2,7,'s']],pick:[[2,9,'q'],[3,12]]},
+  6:{hold:[[0,12,'s']],sob:[[0,16,'sc'],[4,14]],rise:[[0,7],[2,9],[4,12,'a']],turn:[[0,16,'a'],[2,14],[4,12]],lean:[[0,14,'s'],[2,12],[4,9,'q']],late:[[2,9,'q'],[4,12,'sa']]}};
+const LATE=['late','rest','pick'];
+function blow(o){
+  const P=PLAYERS.sax,rnd=o.rnd||Math.random,n=o.chords.length,B=o.beat,set=HORN[B];if(!set)return null;
+  const beats=Math.ceil(n/B),end=o.next?n:Math.max(0,n-B),names=Object.keys(set).filter(k=>o.sec>0.1||!['run','turn'].includes(k)),old=o.rhythm&&o.rhythm.length===beats&&o.rhythm.every(k=>names.includes(k))?o.rhythm:null;
+  let best=null,top=-1e9;
+  for(let go=0;go<160;go++){
+    const cells=old&&go<100?old:Array.from({length:beats},(_,b)=>{const l=names.filter(k=>b===0||!LATE.includes(k));if(!b&&beats>1&&rnd()<0.45)return LATE.filter(k=>names.includes(k))[Math.floor(rnd()*LATE.filter(k=>names.includes(k)).length)];return l[Math.floor(rnd()*l.length)];});
+    const notes=[];let was=o.last||P.mid,ok=true,score=rnd()*2.5,R=0;
+    for(let b=0;b<beats&&ok;b++)set[cells[b]].forEach(([at,x,how=''],k)=>{
+      const i=b*B+at;if(i>=end)return;const c=o.chords[i],up=isMinor(c)?({4:3,16:15,9:10})[x]||x:x;
+      if(!k||!notes.length||!same(c,notes[notes.length-1].c)){const r=mod(c.root,12),want=was+(P.mid-was)*0.2;R=[48+r,60+r,72+r].reduce((a,q)=>Math.abs(q+up-want)<Math.abs(a+up-want)?q:a);}
+      const m=R+up;if(m<P.low||m>P.high)ok=false;notes.push({i,m,how,c});was=m;});
+    if(!ok)continue;
+    const c=o.next||o.chords[end],t=isMinor(c)?3:4,m=near(was+Math.round((rnd()-0.5)*6),x=>(rnd()<0.8?[0,t]:[0,t,7]).includes(mod(x-c.root,12)));if(m<P.low+2||m>P.high-1)continue;
+    notes.push({i:end,m,how:(rnd()<0.7?'s':rnd()<0.5?'g':'')+(rnd()<0.35?'c':'')+(rnd()<0.3?'d':'')+(rnd()<0.4?'a':''),c});
+    for(let k=0;k<notes.length;k++){
+      const x=notes[k],next=notes[k+1];x.n=next?next.i-x.i:Math.round((B===6?7:8)+rnd()*(B===6?5:7));x.main=!next||fits(x.m,x.c)&&(x.i%B===0||x.n>2);
+      if(!fits(x.m,x.c)){if(!next||x.n>2||Math.abs(next.m-x.m)>3||next.m===x.m||mod(x.m-x.c.root,12)!==3&&!scale(x.c,o.key).has(mod(x.m,12))){ok=false;break;}x.blue=true;}
+      if(next){const d=Math.abs(next.m-x.m);score-=d>9?2.5:d>5?0.5:d===0?0.5:0;}
+    }
+    if(!ok)continue;
+    score-=Math.abs(m-P.mid)*0.05+(cells.length-new Set(cells).size)*0.6;if(notes.length<3)score-=1.2;if(notes.length>8)score-=0.8;if(cells.some(k=>['lean','sigh','sob','blue'].includes(k)))score+=0.6;
+    const w=Math.max(...notes.map(x=>x.m))-Math.min(...notes.map(x=>x.m));if(w<4)score-=1;
+    if(score>top){top=score;best={notes,cells};}
+  }
+  if(!best)return null;const {notes,cells}=best,N=notes.length,peak=notes.reduce((a,x,k)=>x.m>=notes[a].m?k:a,0);
+  // one breath: it grows towards the highest note and relaxes after it
+  return {rhythm:cells,notes:notes.map(({c,how,...x},k)=>{const arc=0.62+0.2*(k<=peak?(k+1)/(peak+1):1-(k-peak)/(N-peak)*0.5),has=q=>how.includes(q);
+    return {...x,...(x.blue?{c}:{}),pair:0,slide:has('s')?(rnd()<0.6?1:2):has('g')?-2:0,cry:has('c')&&(x.i===end?!cells.includes('sob'):true)?55+rnd()*70:0,drop:has('d'),grit:has('a')&&rnd()<0.75,
+      v:Math.max(0.3,Math.min(1,arc+(has('a')?0.14:0)-(has('q')?0.24:0)+(rnd()-0.5)*0.12))};})};
 }
 // a second note from the chord, a third to a sixth below
 function under(m,c){for(const d of [4,3,5,8,9])if(fits(m-d,c)&&m-d>=52)return m-d;return 0;}
