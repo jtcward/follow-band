@@ -20,11 +20,11 @@ const FAMILY={
   latin:{unit:2,walk:0,step:0.4,chroma:0,fifth:0.5,down:-0.2,busy:0,low:0.2,octave:0.2,ghost:-0.5,short:-0.2,colour:0}};
 const TAUGHT=['walk','step','chroma','fifth','down','busy','low','octave','ghost','short','colour'];
 function familyOf(style){
-  if(/shuffle/i.test(style))return 'shuffle';
+  if(/shuffle|western swing|laid-back blues/i.test(style))return 'shuffle';
   if(/outlaw|country/i.test(style))return 'country';
   if(/bossa|latin|samba|cha-cha/i.test(style))return 'latin';
-  if(/yacht|disco|memphis|motown|funk/i.test(style))return 'soul';
-  if(/heartland|classic/i.test(style))return 'rock';
+  if(/yacht|disco|memphis|motown|funk|smooth soul|blues groove/i.test(style))return 'soul';
+  if(/heartland|classic|southern rock drive/i.test(style))return 'rock';
   return 'soft';
 }
 
