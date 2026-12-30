@@ -311,20 +311,21 @@ function backup(){
   $('setMsg').textContent='Saved your songs and their band setups to a file. Recorded loops are not in it.';
 }
 // ---- Adding a song or changing its words
+let editing=null;
 function paste(s){
+  editing=s;
   const title=el('input',{placeholder:'Song title',value:s?s.title:''}),text=el('textarea',{placeholder:'Paste the chords and words here',value:s?s.text||'':'',spellcheck:false}),bad=el('p',{});title.setAttribute('aria-label','Song title');text.setAttribute('aria-label','Chords and words');text.setAttribute('autocapitalize','off');text.setAttribute('autocorrect','off');
   const done=()=>{
     if(!s&&!text.value.trim()){bad.textContent='Paste a chord sheet first, or build the song from parts.';return;}
     const name=title.value.trim()||'Untitled';if(!s){const x=ChordSheet.parse(text.value);s={id:'fb'+newId(),title:name,text:text.value,capo:x.capo,tempo:x.bpm,on:true,parts:null,seq:null};lib.songs.push(s);}
     else{const mine=new Set(s.mine||[]);if(s.title!==name)mine.add('title');if((s.text||'')!==text.value)mine.add('text');s.mine=[...mine];s.title=name;s.text=text.value;build(s);}
     openSong(s);};
-  $('pgPaste').replaceChildren(el('div',{className:'two'},el('button',{textContent:'Cancel',onclick:()=>show(s?'song':'set')}),el('button',{textContent:'Show the sheet',className:'sel',onclick:done})),title,el('p',{textContent:s&&s.live?'Changes here stay in this app. The scroller keeps its own copy.':'Chords above the words, with headings like [Verse] and [Chorus].'}),bad,text,
+  $('pgPaste').replaceChildren(title,el('p',{textContent:s&&s.live?'Changes here stay in this app. The scroller keeps its own copy.':'Chords above the words, with headings like [Verse] and [Chorus].'}),bad,text,el('div',{className:'two'},el('button',{textContent:'Show the sheet',className:'sel',onclick:done})),
     ...(s?[]:[el('button',{textContent:'Build it from parts instead',onclick:()=>{const n={id:'fb'+newId(),title:title.value.trim()||'New song',text:'',on:true,parts:[{id:newId(),name:'Verse',chords:'',style:''}],seq:[]};n.seq=[{id:n.parts[0].id,reps:1}];lib.songs.push(n);openSong(n,'song');}})]));
   show('paste');
 }
 // what the Song page adds above the parts
 function fields(){
-  $('sBack').textContent=song.title?'\u2039 '+song.title:'\u2039 Sheet';
   const pick=(label,opts,value,fn)=>{const s=el('select',{onchange:e=>{fn(+e.target.value);store();drawSong();fields();}},...opts.map(([v,t])=>new Option(t,v)));s.value=value;return el('label',{className:'item'},label,s);};
   const own=k=>{song.mine=[...new Set([...(song.mine||[]),k])];};
   const cap=[[-2,'Tuned down a whole step'],[-1,'Tuned down a half step'],[0,'None'],...Array.from({length:12},(_,i)=>[i+1,'Capo '+(i+1)])];
@@ -335,7 +336,9 @@ function fields(){
     ...(song.text?[pick('Each chord lasts',[[0.5,'Half a bar'],[1,'1 bar'],[2,'2 bars']],song.per||1,v=>{if(playing)toggle();song.per=v;build(song);sheet=null;save();})]:[]),
     ...(song.id&&!song.live?[del]:song.live?[el('p',{textContent:'This song comes from your scroller, so delete it there.'})]:[]));
 }
-$('sBack').onclick=()=>show('words');$('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
+$('sBack').onclick=()=>show(page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sPedal').onclick=()=>show('play');$('sStop').onclick=()=>{if(playing)toggle();};
+const topBar=()=>{$('sBack').hidden=page==='set';$('sTitle').textContent=page==='set'?'Songs':page==='song'?song.title||'My song':editing?'Words and chords':'Add a song';};
+$('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
 let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','paste'].includes(page);};
 window.Songs={say,mark,onSheet:()=>sheetSide,
   hold:()=>speed!==1||!!ramp,tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
@@ -347,7 +350,7 @@ window.Songs={say,mark,onSheet:()=>sheetSide,
   keep(){if(!song.id){song.id='fb'+newId();song.title='My song';}if(!lib.songs.includes(song))lib.songs.push(song);store();},
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
-  shown(to){arming=null;page=to;side();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();},
+  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();},
   starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},

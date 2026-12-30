@@ -1,11 +1,10 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><title>Sideman</title><meta name="description" content="A pocket band: your songs and chord sheets, with drums and bass that play along.">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><title>Sideman</title><meta name="apple-mobile-web-app-title" content="Sideman"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="description" content="A pocket band: your songs and chord sheets, with drums and bass that play along.">
 <link rel="preload" href="../fonts/DSEG7Classic-Bold.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/DSEG14Classic-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:D7;src:url(../fonts/DSEG7Classic-Bold.woff2) format('woff2')}
 @font-face{font-family:D14;src:url(../fonts/DSEG14Classic-Bold.woff2) format('woff2')}
 @font-face{font-family:Label;font-weight:600;src:url(../fonts/Barlow-600.woff2) format('woff2')}
 @font-face{font-family:Label;font-weight:700;src:url(../fonts/Barlow-700.woff2) format('woff2')}
-@font-face{font-family:Script;src:url(../fonts/Yellowtail.woff2) format('woff2')}
 /* every light is one green; --hot is the brightest, for what needs a second look */
 :root{--lit:#7cffb2;--hot:#e6fff0;--soft:#f2f4f7;--dim:#8fa89a;--off:#12301f;--glass:#000;--ink:#04120a;--line:#2a2f37;--key:#101317}
 *{box-sizing:border-box;touch-action:pan-x pan-y}
@@ -23,7 +22,7 @@ box-shadow:inset 0 2px 2px #ff8a8a,inset 0 -6px 12px rgba(0,0,0,.5),inset 3px 0 
 .pedal::before,.pedal::after{content:"";position:absolute;top:calc(9px + env(safe-area-inset-top));width:13px;height:13px;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.6);
 background:linear-gradient(45deg,transparent 44%,#26272a 44% 56%,transparent 56%),radial-gradient(circle at 35% 30%,#fff,#a6a9ad 55%,#5d6064)}
 .pedal::before{left:10px}.pedal::after{right:10px;transform:rotate(70deg)}
-h1{margin:0;font:400 31px/34px Script,cursive;color:#fff;text-align:center;text-shadow:0 2px 2px rgba(0,0,0,.55)}
+h1{margin:0;height:34px;text-align:center}h1 svg{height:34px;fill:#fff}
 /* the screen */
 .glass{position:relative;flex:1;min-height:0;border-radius:10px;overflow:hidden;background:var(--glass);box-shadow:0 0 0 3px #1b1c1e,0 0 0 5px #b9bcc1,0 3px 8px 5px rgba(0,0,0,.4)}
 .glass::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 3px 14px #000;border-radius:10px;background:linear-gradient(118deg,rgba(255,255,255,.06) 30%,transparent 30.3%)}
@@ -86,6 +85,12 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 #edHelp{margin:6px 0;color:var(--dim)}
 #noLoop{height:100%;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:18px}
 /* song list and chord sheet */
+/* the song pages fill the screen, black and green like the scroller, with no pedal around them */
+.full .controls{display:none}.full .page{font-family:-apple-system,system-ui,sans-serif;font-weight:400;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.full #sTop{position:absolute;inset:0 0 auto;height:53px;z-index:2}.full .page{top:53px}
+.full .page button:not(.item),.full .page select,.full .page input:not([type]),#sTop button{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px}.full .item{min-height:52px}.full .page .item select{border:0;background:none;color:var(--lit)}
+.full .page button.sel:not(.item){background:linear-gradient(135deg,#8dffb8,#35dcd0)!important;border-color:transparent!important;color:#001a0d!important;font-weight:700}.full .page .item.sel{background:#0a1f14!important;color:#f2f4f7!important;box-shadow:inset 3px 0 0 var(--lit)}.full .item.sel em,.full .item.sel small{color:var(--dim)!important}
+#sTop button{padding:0 14px;font-weight:400}#sTop #sBack{min-width:40px;padding:0;font-size:24px;line-height:1}#sTop #sPedal{color:var(--lit);font-weight:700}
 /* on stage: the sheet looks like the scroller, with the pedal as a strip underneath */
 .pedal.stage{padding:env(safe-area-inset-top) 0 0;gap:0;max-height:none;border-radius:0;background:#000;box-shadow:none}.stage::before,.stage::after,.stage h1,.stage .tabs{display:none!important}
 .stage .glass{border-radius:0;box-shadow:none;background:#000}.stage .glass::after{display:none}
@@ -93,8 +98,8 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 .stage .stomps{row-gap:5px}.stage .stomps button{width:62px;height:66px}.stage .stomps button::before{width:62px;height:54px;background:linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da)}.stage .stomps button::after{left:10px;bottom:6px;width:42px;height:42px}.stage .stomps i{left:25px;top:-3px}.stage .stomps .lab{line-height:22px}.stage .stomps::before{height:22px}
 #pgWords{--mint:#7cffb2;display:flex;flex-direction:column;padding:0;overflow:hidden;background:#000;color:#f2f4f7;font-family:-apple-system,system-ui,sans-serif;font-weight:400;container-type:size}
 #pgWords button,#pgWords select{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px;font-weight:400}#pgWords button.sel{background:linear-gradient(135deg,#8dffb8,#35dcd0)!important;border-color:transparent!important;color:#001a0d!important;font-weight:700}
-#wTop,#wTools{display:flex;gap:6px;align-items:center;padding:6px 8px}#wTop{border-bottom:1px solid #1b1f25}#wBack{min-width:40px;font-size:24px;line-height:1}
-#wTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;padding-left:4px}
+#wTop,#wTools,#sTop{display:flex;gap:6px;align-items:center;padding:6px 8px;font-family:-apple-system,system-ui,sans-serif}#sTitle{color:#f2f4f7}#wTop,#sTop{border-bottom:1px solid #1b1f25}#wBack{min-width:40px;font-size:24px;line-height:1}
+#wTitle,#sTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;padding-left:4px}
 #wNow{display:flex;justify-content:space-between;gap:10px;padding:6px 14px;font-size:15px;background:#0a1f14;color:var(--mint)}#wSay{overflow:hidden;text-overflow:ellipsis}#wBar{color:#8b93a1;white-space:nowrap}
 #wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px}#wIn{padding:6px 0 45cqh;line-height:1.3;font-weight:500}
 #wIn .ln{padding:2px 6px;border-radius:8px;cursor:pointer}#wIn .ln.on{background:#0a1f14;box-shadow:inset 3px 0 0 var(--mint)}#wIn .w,#wIn .c{display:inline-block;vertical-align:bottom;white-space:pre}
@@ -131,7 +136,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 @media(orientation:landscape) and (max-height:500px){.pedal{max-width:900px;flex-direction:row;gap:18px;padding:14px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left))}.controls{width:350px;justify-content:space-between}}
 </style></head><body>
 <main class="pedal">
-<h1>Sideman</h1>
+<h1 aria-label="Sideman"><svg viewBox="0 0 1737 400" aria-hidden="true"><path d="M0 137.37Q32.82 146.76 76.79 143.72L67.79 52.06Q65.92 33.59 86.35 29.57Q142.33 32.09 189.56 1.92Q209.27 -4.82 216.88 12.11L254.91 95.99Q294.51 76.64 318.24 52.1Q321.79 122.67 177 161.46Q32.22 200.26 0 137.37ZM91.82 190.83Q130.08 189.4 180.84 175.8Q210.55 167.84 234.47 158.41C240.45 172.11 245.98 183.91 258.38 182.95C282.5 181.1 273.22 140.29 301.05 134.72C321.46 131.01 340.01 147.71 334.44 179.24C331.57 193.58 324.28 203.48 318 212C312.09 220.01 307.09 226.8 307.54 234.9C308.47 253.45 328.88 264.58 328.88 297.97C328.88 359.19 271.37 400 204.58 400C137.8 400 80.29 359.19 80.29 296.11C80.29 259.01 104.41 246.03 108.12 227.48C110.15 216.28 104.37 208.44 98.13 199.96C95.98 197.05 93.78 194.06 91.82 190.83ZM237.98 244.17C237.98 225.73 223.03 210.78 204.58 210.78C186.14 210.78 171.19 225.73 171.19 244.17C171.19 262.61 186.14 277.56 204.58 277.56C223.03 277.56 237.98 262.61 237.98 244.17ZM197.16 299.82V377.74C197.16 381.84 200.49 385.16 204.58 385.16C208.68 385.16 212.01 381.84 212.01 377.74V299.82C212.01 295.73 208.68 292.4 204.58 292.4C200.49 292.4 197.16 295.73 197.16 299.82ZM172.12 293.87V353.62C172.12 357.72 175.44 361.04 179.54 361.04C183.64 361.04 186.96 357.72 186.96 353.62V293.87C186.96 289.77 183.64 286.45 179.54 286.45C175.44 286.45 172.12 289.77 172.12 293.87ZM222.21 293.87V353.62C222.21 357.72 225.53 361.04 229.63 361.04C233.73 361.04 237.05 357.72 237.05 353.62V293.87C237.05 289.77 233.73 286.45 229.63 286.45C225.53 286.45 222.21 289.77 222.21 293.87ZM247.25 268.43V323.94C247.25 328.04 250.57 331.36 254.67 331.36C258.77 331.36 262.09 328.04 262.09 323.94V268.43C262.09 264.33 258.77 261.01 254.67 261.01C250.57 261.01 247.25 264.33 247.25 268.43ZM147.08 268.43V323.94C147.08 328.04 150.4 331.36 154.5 331.36C158.59 331.36 161.92 328.04 161.92 323.94V268.43C161.92 264.33 158.59 261.01 154.5 261.01C150.4 261.01 147.08 264.33 147.08 268.43ZM400.37 288.4V230.98H464.17Q464.17 239.97 468.23 244.03Q472.29 248.09 483.02 248.09Q492.01 248.09 495.93 245.34Q499.84 242.58 499.84 237.07Q499.84 232.43 496.07 229.09Q492.3 225.76 483.02 222.28L458.08 213.58Q425.89 201.4 411.83 184.87Q397.76 168.34 397.76 140.21Q397.76 105.99 420.24 88.16Q442.71 70.32 495.2 70.32Q520.43 70.32 542.62 75.4Q564.8 80.47 578.43 88.88V140.79H520.43Q520.43 126.29 502.45 126.29Q493.75 126.29 490.13 128.47Q486.5 130.64 486.5 136.15Q486.5 141.08 490.71 143.98Q494.91 146.88 504.48 150.07L529.71 158.77Q560.45 169.21 574.52 185.88Q588.58 202.56 588.58 229.53Q588.58 266.36 563.79 285.21Q538.99 304.06 491.14 304.06Q463.3 304.06 438.51 299.27Q413.71 294.49 400.37 288.4ZM610.04 122.81V74.38H669.2V122.81ZM596.12 300V252.44H608.88V186.32H596.12V138.76H675.58V252.44H688.34V300ZM694.14 219.38Q694.14 178.78 709.08 156.74Q724.01 134.7 753.59 134.7Q768.38 134.7 779.84 141.95Q791.29 149.2 798.54 158.48V121.94H781.43V74.38H865.24V252.44H878V300H798.54V280.28Q791.29 289.56 779.84 296.81Q768.38 304.06 753.59 304.06Q724.01 304.06 709.08 282.02Q694.14 259.98 694.14 219.38ZM798.54 233.88V204.88Q798.54 195.31 794.34 190.81Q790.13 186.32 781.72 186.32Q773.31 186.32 769.11 190.81Q764.9 195.31 764.9 204.88V233.88Q764.9 243.45 769.11 247.94Q773.31 252.44 781.72 252.44Q790.13 252.44 794.34 247.94Q798.54 243.45 798.54 233.88ZM886.12 219.38Q886.12 177.91 909.32 156.31Q932.52 134.7 973.7 134.7Q1014.59 134.7 1032.72 156.02Q1050.84 177.33 1050.84 208.94V229.82H956.88V231.56Q956.88 242.29 963.26 247.37Q969.64 252.44 984.43 252.44Q1002.12 252.44 1018.07 249.83Q1034.02 247.22 1045.91 243.16V289.56Q1035.76 295.07 1016.19 299.56Q996.61 304.06 973.7 304.06Q932.52 304.06 909.32 282.46Q886.12 260.85 886.12 219.38ZM990.52 197.92V194.44Q990.52 184.58 986.32 180.23Q982.11 175.88 973.7 175.88Q965.29 175.88 961.09 180.38Q956.88 184.87 956.88 194.44V197.92ZM1352.44 252.44V300H1260.8V252.44H1272.98V204.88Q1272.98 195.31 1268.92 190.81Q1264.86 186.32 1256.74 186.32Q1239.34 186.32 1239.34 204.88V252.44H1251.52V300H1160.46V252.44H1172.64V204.88Q1172.64 195.31 1168.58 190.81Q1164.52 186.32 1156.4 186.32Q1139 186.32 1139 204.88V252.44H1151.18V300H1059.54V252.44H1072.3V186.32H1059.54V138.76H1139V161.38Q1159.88 134.7 1191.2 134.7Q1208.89 134.7 1220.06 142.97Q1231.22 151.23 1235.86 166.31Q1246.3 151.23 1259.79 143.11Q1273.27 134.99 1291.54 134.99Q1315.61 134.99 1327.65 150.07Q1339.68 165.15 1339.68 191.54V252.44ZM1530.79 252.44V300H1454.23V280.28Q1447.85 289.56 1436.4 296.81Q1424.94 304.06 1408.41 304.06Q1386.66 304.06 1374.19 292.46Q1361.72 280.86 1361.72 259.69Q1361.72 204.88 1454.81 203.43Q1453.94 193.57 1447.27 189.94Q1440.6 186.32 1424.65 186.32Q1411.6 186.32 1396.67 189.07Q1381.73 191.83 1369.26 196.47V143.11Q1384.63 139.34 1402.61 137.02Q1420.59 134.7 1437.7 134.7Q1480.91 134.7 1499.47 150.36Q1518.03 166.02 1518.03 198.79V252.44ZM1454.23 232.14Q1441.18 232.14 1434.08 235.62Q1426.97 239.1 1426.97 247.22Q1426.97 252.15 1430.02 255.19Q1433.06 258.24 1438.57 258.24Q1446.11 258.24 1450.17 251.86Q1454.23 245.48 1454.23 233.88ZM1732.63 252.44V300H1640.99V252.44H1653.17V204.88Q1653.17 195.31 1649.11 190.81Q1645.05 186.32 1636.93 186.32Q1619.53 186.32 1619.53 204.88V252.44H1631.71V300H1540.07V252.44H1552.83V186.32H1540.07V138.76H1619.53V161.38Q1640.41 134.7 1671.73 134.7Q1695.8 134.7 1707.84 149.78Q1719.87 164.86 1719.87 191.25V252.44Z"/></svg></h1>
 <section class="glass" aria-label="Screen">
 <div id="pgPlay" class="page">
 <div class="row"><button id="styleBtn" class="d14"></button><label class="tempo"><input id="bpm" type="number" inputmode="numeric" value="100" min="50" max="200" aria-label="Tempo"> BPM</label></div>
@@ -154,6 +159,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <div id="edFix" hidden><div id="edRoots"></div><div class="edRow" id="edTypes"></div>
 <div class="edRow"><button id="edAll" hidden></button></div>
 <div class="edRow"><span>Starts</span><button id="edS0" aria-label="Chord starts earlier">&#9664;</button><button id="edS1" aria-label="Chord starts later">&#9654;</button><span>Ends</span><button id="edE0" aria-label="Chord ends earlier">&#9664;</button><button id="edE1" aria-label="Chord ends later">&#9654;</button></div></div></div>
+<div id="sTop" hidden><button id="sBack" aria-label="Back">&#8249;</button><b id="sTitle"></b><button id="sStop" hidden>Stop</button><button id="sPedal">Pedal</button></div>
 <div id="pgSet" class="page" hidden></div>
 <div id="pgWords" class="page" hidden>
 <div id="wTop"><button id="wBack" aria-label="Back to the song list">&#8249;</button><b id="wTitle"></b><button id="wEdit">Edit</button><button id="wBand" aria-expanded="false">Band</button></div>
@@ -162,7 +168,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <div id="wTools" hidden><select id="wMode" aria-label="What the sheet follows"></select><button id="wSave">Save band</button><select id="wSpeed" aria-label="Speed"></select><button id="wLess" aria-label="Smaller words">A&minus;</button><button id="wMore" aria-label="Bigger words">A+</button></div></div>
 <div id="pgPaste" class="page" hidden></div>
 <div id="songSheet" class="page" hidden>
-<div class="two"><button id="sBack"></button><button id="sText">Edit words and chords</button></div>
+<div class="two"><button id="sText">Edit words and chords</button></div>
 <div id="sFields"></div>
 <label class="item">Play my song when I press START<input type="checkbox" id="songOn"></label>
 <p id="songMsg" role="status"></p><h2>Parts</h2><p>Type one chord per bar: D C G D. Use a comma for two in a bar: G,D</p><div id="parts"></div><button id="addPart">Add a part</button>
@@ -974,7 +980,7 @@ function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='fee
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
   if(x)takes[part.id]={...x,buf:takeSound(x)};}catch(e){}}}
 async function recordPart(part){
-  if(!ctx||!tape){$('songMsg').textContent='Turn the pedal on first: open Play and tap the screen.';return;}
+  if(!ctx||!tape){$('songMsg').textContent='Turn the pedal on first: tap Pedal, then the screen.';return;}
   if(playing)toggle();
   recPart=part;base=snap();apply(part.mix);show('play');
   countIn();loop.state='armed';loopShow();
@@ -1494,7 +1500,7 @@ function show(to){
 // while a loop is open, the knobs and footswitches trim it; while a chord is being fixed, the screen takes the knobs' space
 function view(){
   for(const k in PAGES)$(PAGES[k]).hidden=k!==page||(k==='loop'&&!!ed);
-  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||(page==='words'&&!(window.Songs&&Songs.drawer()));document.querySelector('.pedal').classList.toggle('stage',page==='words');$('trim').hidden=!ed||!!ed.sel;
+  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||(page==='words'&&!(window.Songs&&Songs.drawer()));const songs=['set','song','paste'].includes(page),box=document.querySelector('.pedal').classList;box.toggle('stage',songs||page==='words');box.toggle('full',songs);$('sTop').hidden=!songs;$('trim').hidden=!ed||!!ed.sel;
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===(['sounds','teach'].includes(page)?'setup':['set','words','paste'].includes(page)?'song':page));
   for(const b of document.querySelectorAll('#pgStyle button'))b.classList.toggle('sel',b.dataset.style===$('feel').value);
 }
@@ -1524,7 +1530,7 @@ function face(){
   if(playing&&ctx){const six=['rec','closing','play'].includes(st)?loop.six:songSix(),at=step-(next-(ctx.currentTime-(ctx.outputLatency||0)))/six;if(at>=0)beat=Math.floor(at%p.n/per);}
   const box=$('beats');if(box.childElementCount!==n)box.replaceChildren(...Array.from({length:n},()=>el('span',{})));
   [...box.children].forEach((x,i)=>{const c=i===beat?(i?'lit':'one'):'';if(x.className!==c)x.className=c;});
-  put('goTxt','textContent',playing?'STOP':'START');
+  put('goTxt','textContent',playing?'STOP':'START');put('sStop','hidden',!playing);
   light('go',playing);light('loop',st==='rec'||st==='play'||(rec&&performance.now()%600<300));
   light('fill',fillReq||(playing&&filling));light('tap',beat>=0&&beat%2===0);
   put('styleBtn','textContent',styleParts($('feel').value)[0]);
