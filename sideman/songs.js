@@ -552,7 +552,7 @@ function drawSound(){
   box.replaceChildren(el('button',{id:'sndGo',className:'sel',textContent:playing?'Stop':part?'Hear '+(part.name||'this part'):'Hear the song',onclick:hearSound}),
     el('p',{textContent:part?'A dot marks what is different from the rest of the song.':'Every part uses this, except where you give a part its own sound.'}),
     bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
-    ...(canBand()?[el('label',{className:'item'},'Play the band when I perform',el('input',{type:'checkbox',id:'sndBand',checked:bandOn(),onchange:e=>setBand(e.target.checked)}))]:[]),
+    ...(!part&&canBand()?[el('label',{className:'item'},'Play the band when I perform',el('input',{type:'checkbox',id:'sndBand',checked:bandOn(),onchange:e=>setBand(e.target.checked)}))]:[]),
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
     ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
     pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),
