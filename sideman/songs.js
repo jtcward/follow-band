@@ -466,7 +466,7 @@ let job=null; // {part, bars, at: which chord of the sheet each bar's chords are
 const written=part=>{if(!part.src)return null;const w=chordWords(part.typed||!takes[part.id]?part.chords:part.made||part.chords);return w.length?w:null;};
 function takePage(part){
   if(!sheet||sheet!==read(song))sheet=read(song);
-  job={part,was:bpmNow()};if(speed!==1||ramp){ramp=false;setSpeed(1);job.was=bpmNow();}if(part.bpm)setTempo(part.bpm);show('take');drawTake();$('tkBox').scrollTop=0;
+  job={part,was:bpmNow()};if(speed!==1||ramp){ramp=false;setSpeed(1);job.was=bpmNow();}{const b=part.bpm||(takes[part.id]||{}).bpm;if(b)setTempo(b);}show('take');drawTake();$('tkBox').scrollTop=0;
 }
 function drawTake(){
   const part=job.part,box=$('tkIn'),wide=fits(box),q=song.seq.findIndex(x=>x.id===part.id),sec=q<0?null:secOf(q),bars=(written(part)||chordWords(part.chords)).map(b=>barsOf(b)[0].map(c=>c.name));
@@ -485,18 +485,40 @@ function takeTick(){
   else if(st==='rec'||st==='closing'){
     const len=P[$('feel').value].n,x=Math.max(0,(ctx.currentTime-(ctx.outputLatency||0)-loop.t0)/loop.six),bar=Math.floor(x/len);big=String(known&&n?bar%n+1:bar+1);say=st==='closing'?'Finishing at the bar line.':known?(bar>=n-1?'Last bar':'Bar '+(bar+1)+' of '+n):'Bar '+(bar+1)+'. Tap Finish when you are done.';
     if(n){const b=bar%n,row=job.bars[b];on=job.cells[job.bars.slice(0,b).reduce((k,y)=>k+y.length,0)+Math.min(row.length-1,Math.floor(x%len/len*row.length))];if(known&&bar>=n)on=null;}
-  }else say=known?'Counts you in, records '+n+(n===1?' bar':' bars')+', then stops by itself.':'Counts you in. Tap Finish when you are done.';
-  put1('tkCount',big);put1('tkSay',job.err||say);put1('tkTap','Tap tempo: '+Math.round(bpmNow()));$('tkSet').hidden=!!recPart;
+  }else if(job.hear){big=job.ear?String(job.ear):'';say=job.ear?'You play '+job.ear+' BPM. Keep going.':performance.now()-job.hear.from>12000?'No steady beat yet. Play a bit louder, or tap the tempo.':'Listening. Play this part the way you will record it.';}
+  else say=job.set?job.set:known?'Counts you in, records '+n+(n===1?' bar':' bars')+', then stops by itself.':'Counts you in. Tap Finish when you are done.';
+  put1('tkCount',big);put1('tkSay',job.err||say);put1('tkBpm',String(Math.round(bpmNow())));{const b=Math.round(bpmNow()),x=!!job.heard;put1('tkEar',job.hear?'Stop listening':x?'Play it again':'Play to set BPM');$('tkTap').hidden=x;$('tkHalf').hidden=!x||b<100;$('tkDouble').hidden=!x||b>100;put1('tkHalf','Half: '+Math.round(b/2));put1('tkDouble','Double: '+b*2);}$('tkEar').classList.toggle('sel',!!job.hear);$('tkSet').hidden=!!recPart;
   const go=$('tkGo');put1('tkGo',!recPart?(takes[job.part.id]?'Record again':'Record'):st==='armed'?'Cancel':'Finish');go.disabled=!!recPart&&(st==='off'||st==='closing');
   if(on!==job.on){const was=job.on;if(was){was.line.classList.remove('on');if(was.node)was.node.classList.remove('on');}job.on=on;
     if(on){on.line.classList.add('on');if(on.node)on.node.classList.add('on');if(!was||was.line!==on.line){const w=$('tkBox');w.scrollTo({top:Math.max(0,on.line.offsetTop-w.clientHeight*0.28),behavior:'smooth'});}}}
 }
 setInterval(takeTick,40);
 $('tkGo').onclick=async()=>{
-  if(!job)return;if(!recPart){job.err='';await recordPart(job.part);if(!recPart)job.err='Could not open the microphone. Allow it for this page and try again.';takeTick();return;}
+  if(!job)return;if(!recPart){job.err=job.set='';job.hear=null;await recordPart(job.part);if(!recPart)job.err='Could not open the microphone. Allow it for this page and try again.';takeTick();return;}
   if(loop.state==='armed'||ctx.currentTime<loop.t0){toggle();takeTick();}else if(loop.state==='rec')pressLoop();
 };
-$('tkTap').onclick=()=>tap();$('tkPer').onchange=e=>{song.per=+e.target.value;build(song);sheet=null;save();sheet=read(song);job.part=song.parts.find(p=>p.id===job.part.id)||job.part;drawTake();};
+// the part's own tempo, set before recording: by hand, by tapping, or by playing until the beat is steady. The count in and the click use it.
+function takeBpm(v,how){if(!job||recPart)return;v=Math.min(200,Math.max(50,Math.round(v)));job.part.bpm=v;if(!songTempo())song.bpm=v;setTempo(v);save();store();job.err='';job.hear=null;job.heard=false;job.set=how?how+v+' BPM. Tap Record when you are ready.':'';takeTick();}
+$('tkLess').onclick=()=>takeBpm(bpmNow()-1);$('tkMore').onclick=()=>takeBpm(bpmNow()+1);
+$('tkHalf').onclick=()=>takeBpm(bpmNow()/2,'Set to ');$('tkDouble').onclick=()=>takeBpm(bpmNow()*2,'Set to ');
+let taps3=[];$('tkTap').onclick=()=>{if(!job||recPart)return;const n=performance.now();if(taps3.length&&n-taps3[taps3.length-1]>2000)taps3=[];taps3.push(n);taps3=taps3.slice(-6);if(taps3.length>2)takeBpm(60000*(taps3.length-1)/(n-taps3[0]),'Tapped: ');else{job.hear=null;job.err='';job.set='Keep tapping in time.';takeTick();}};
+$('tkEar').onclick=async()=>{
+  if(!job||recPart)return;if(job.hear){job.hear=null;takeTick();return;}
+  const mine=job;job.err=job.set='';if(!ctx||!stream||!tape){job.set='Turning on the sound.';takeTick();await $('on').onclick();}
+  if(job!==mine)return;job.set='';if(!stream||!tape){job.err='Could not open the microphone. Allow it for this page and try again.';takeTick();return;}
+  job.ear=0;job.heard=false;job.hear={from:performance.now(),at:ctx.currentTime,got:[]};takeTick();
+};
+function takeEar(){
+  if(page!=='take'||!job||!job.hear||recPart)return;const h=job.hear,late=delay(),p=P[soundOf(job.part).feel];
+  // the BPM left over from before says nothing about what you mean now: only the song's own tempo counts, and only when your playing agrees with it
+  const mine=onsets.filter(o=>o.t>h.at).slice(-120).map(o=>({t:o.t-late,level:o.level,rise:o.rise})),read1=near=>tempoFrom(mine,ctx.currentTime,near,beatLen(),(p.swing||0)>0.5),own=song.tempo?read1(song.tempo):null;
+  const est=own&&own.raw>=0.4&&Math.abs(Math.log2(own.bpm/song.tempo))<0.09?own:read1(105);
+  if(!est||est.raw<0.4){h.got=[];if(performance.now()-(h.heard||0)>3000)job.ear=0;return;}
+  h.heard=performance.now();job.ear=Math.round(est.bpm);h.got.push(est.bpm);h.got=h.got.slice(-5);const l=[...h.got].sort((a,b)=>a-b);
+  if(l.length===5&&l[4]/l[0]<1.025){takeBpm(l[2],'Set from your playing: ');job.heard=true;takeTick();}
+}
+setInterval(takeEar,400);
+$('tkPer').onchange=e=>{song.per=+e.target.value;build(song);sheet=null;save();sheet=read(song);job.part=song.parts.find(p=>p.id===job.part.id)||job.part;drawTake();};
 // leaving in the middle throws the recording away; one that is being saved is kept
 function leaveTake(){if(recPart&&loop.state!=='off'&&playing)toggle();if(!recPart)show('song');}
 // ---- The band's sound for the whole song, and for each part where it should differ
@@ -529,7 +551,7 @@ function drawSound(){
   const on={checked:!!m.pad,type:'checkbox',onchange:e=>putSound('pad',e.target.checked)},mine=!!part&&(!!part.mix||(!!part.bpm&&!take));
   box.replaceChildren(el('button',{id:'sndGo',className:'sel',textContent:playing?'Stop':part?'Hear '+(part.name||'this part'):'Hear the song',onclick:hearSound}),
     el('p',{textContent:part?'A dot marks what is different from the rest of the song.':'Every part uses this, except where you give a part its own sound.'}),
-    bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(snd.ear)putBpm(snd.ear);}}))]),
+    bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
     ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
     pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),
@@ -549,7 +571,7 @@ function earTick(){
   if(page!=='sound'||!snd)return;const b=$('sndEar');if(playing!==snd.was){snd.was=playing;drawSound();return;}if(!b)return;
   let est=null;if(ctx&&stream&&!playing){const late=delay(),p=P[soundOf(snd.part).feel];est=tempoFrom(onsets.slice(-120).map(o=>({t:o.t-late,level:o.level,rise:o.rise})),ctx.currentTime,bpmOf(snd.part),beatLen(),(p.swing||0)>0.5);}
   if(est&&est.raw>=0.4){snd.ear=Math.round(est.bpm);snd.heard=performance.now();}else if(!(performance.now()-snd.heard<6000))snd.ear=0;
-  put1('sndEar',snd.ear?'You play '+snd.ear+': use it':playing?'Stop to read your BPM':'Play to read your BPM');b.disabled=!snd.ear;
+  put1('sndEar',snd.ear?'You play '+snd.ear+': use it':playing?'Stop to read your BPM':!ctx||!stream?'Hear my BPM':'Play to read your BPM');b.disabled=!snd.ear&&!!ctx&&!!stream;
 }
 setInterval(earTick,400);
 $('sSound').onclick=()=>soundPage(null);
@@ -653,7 +675,7 @@ document.addEventListener('pointerdown',e=>{if(!isLive())return;woke=pedalBox.co
 // a tap where a hidden bar is only brings the bar back
 document.addEventListener('click',e=>{if(woke&&isLive()&&['lvTop','lvBar'].some(id=>{const r=$(id).getBoundingClientRect();return r.height&&e.clientY>=r.top&&e.clientY<=r.bottom;})){e.stopPropagation();e.preventDefault();}woke=false;},true);
 window.Songs={ask,keepSound,soundPage,soundText,written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
-  hold:()=>speed!==1||!!ramp||page==='sound',tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
+  hold:()=>speed!==1||!!ramp||page==='sound'||page==='take',tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
   micOpen(){if(wantVoice&&stream)stream.getTracks().forEach(t=>t.stop());},
   fakeVoice(x){SR=x;}, // for tests
   // the TAP switch on stage
