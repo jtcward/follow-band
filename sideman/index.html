@@ -256,7 +256,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you turn the pedal on.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
-<p>Load one clean, single note per instrument and set which note it is. Built-in recordings: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
+<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is modelled by this app. Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
 <label>Kick<input type="file" accept="audio/*,.wav" id="f_kick"></label>
 <label>Snare<input type="file" accept="audio/*,.wav" id="f_snare"></label>
 <label>Hi-hat / shaker<input type="file" accept="audio/*,.wav" id="f_hat"></label>
@@ -296,7 +296,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <script>
 // This app keeps its own saved data. The first time, it copies the song, bass taste and loop tone from the original Follow Band.
 try{if(!localStorage.getItem('sideman.started')){for(const k of ['song','taste','tone']){const v=localStorage.getItem('followband.'+k);if(v!==null)localStorage.setItem('sideman.'+k,v);}localStorage.setItem('sideman.started','1');}}catch(e){}
-</script><script src="../bass-lines.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script>
+</script><script src="../bass-lines.js"></script><script src="answer.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script>
 <script>
 const SEVENTH=0.45,WINDOW=6144;
 // Whole-chord detection: energy per note name, compared with major, minor and 7th shapes.
@@ -462,6 +462,11 @@ function mixer(){
   const warm=ctx.createWaveShaper(),curve=new Float32Array(2049);for(let i=0;i<2049;i++){const x=4*(i/1024-1);curve[i]=Math.tanh(1.6*x)/Math.tanh(1.6)*0.85;}
   const quarter=ctx.createGain();quarter.gain.value=0.25;warm.curve=curve;bus.drums.disconnect();bus.drums.connect(quarter).connect(warm).connect(lim);
   roomSend=ctx.createGain();roomSend.gain.value=0.2;warm.connect(roomSend).connect(room);
+  // the answer instruments and strings sit in a bigger, softer hall
+  const hall=ctx.createConvolver(),hn=Math.floor(sr*1.9),hr=ctx.createBuffer(2,hn,sr);
+  for(let c=0;c<2;c++){const d=hr.getChannelData(c);let low=0;for(let i=Math.floor(sr*0.022);i<hn;i++){const x=i/hn;low+=(0.6-0.5*x)*((Math.random()*2-1)-low);d[i]=low*Math.pow(1-x,3.2);}}
+  hall.buffer=hr;const cut=ctx.createBiquadFilter();cut.type='highpass';cut.frequency.value=300;hall.connect(cut).connect(lim);
+  for(const [k,v] of [['lead',0.3],['pad',0.25]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);}
   const bassSend=ctx.createGain();bassSend.gain.value=0.04;bus.bass.connect(bassSend).connect(room);
   loopIn=ctx.createGain();loopRoom=ctx.createGain();bus.loop.connect(loopRoom).connect(room);setTone();
 }
@@ -490,7 +495,7 @@ const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 async function get(url){const r=await fetch(url);if(!r.ok)throw 0;return ctx.decodeAudioData(await r.arrayBuffer());}
 async function download(){
   const jobs=[];
-  for(const [k,name,lo,hi] of [['bass','electric_bass_finger',28,49],['piano','acoustic_grand_piano',60,84],['steel','electric_guitar_clean',60,84],['fiddle','fiddle',60,84],['strings','string_ensemble_1',60,84]]){
+  for(const [k,name,lo,hi] of [['bass','electric_bass_finger',28,49]]){
     bank[k]={};for(let m=lo;m<=hi;m+=3)jobs.push(get(FONT+name+'-mp3/'+FLAT[m%12]+(Math.floor(m/12)-1)+'.mp3').then(b=>bank[k][m]=b));
   }
   for(const [k,f] of [['kick','kick'],['snare','snare'],['hat','hihat'],['conga','tom1']])jobs.push(get(KIT+f+'.mp3').then(b=>drum[k]=b));
@@ -593,7 +598,7 @@ $('on').onclick=async()=>{
     if(!ctx){ctx=new AudioContext({latencyHint:'balanced'});an=ctx.createAnalyser();an.fftSize=8192;an2=ctx.createAnalyser();an2.fftSize=8192;
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
       await loadTape();setInterval(listen,40);setInterval(followTempo,250);setInterval(schedule,25);}
-    await ctx.resume();if(!bus.drums){mixer();restore();loadDrums();loadTakes();download();}await open();
+    await ctx.resume();if(!bus.drums){mixer();restore();loadDrums();loadTakes();download();loadPlayers();}await open();
     const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
     $('dev').replaceChildren(...list.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)));
     $('dev').value=stream.getAudioTracks()[0].getSettings().deviceId;$('on').hidden=true;
@@ -661,18 +666,58 @@ function voice(kind,t,m,len,v){
   else{g.gain.setTargetAtTime(0,t+Math.max(attack,len*0.85),0.06);}
   o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len+0.4);
 }
-// short answer phrases: positions in the chord (0 root, 1 third, 2 fifth, 3 octave)
-const LICKS=[[0,1,2,3],[3,2,1,0],[2,1,2,3],[1,2,3,2]];
+// ---- Recorded piano, fiddle and strings, and a modelled pedal steel (sounds/*.json, made by tools/build_answers.py)
+const players={},GAIN={piano:0.125,steel:0.13,fiddle:0.1,strings:0.04};
+async function loadPlayers(){
+  const first=[$('lead').value,'piano','steel','fiddle','strings'].filter((k,i,l)=>k&&l.indexOf(k)===i);
+  for(const k of first)if(!players[k])try{
+    const r=await fetch('sounds/'+k+'.json');if(!r.ok)throw 0;
+    players[k]=await Promise.all((await r.json()).notes.map(async x=>{const buf=await ctx.decodeAudioData(Uint8Array.from(atob(x.mp3),c=>c.charCodeAt(0)).buffer);
+      const d=buf.getChannelData(0);let top=0,at=0;for(let i=0;i<d.length;i+=4)top=Math.max(top,Math.abs(d[i]));while(at<d.length&&Math.abs(d[at])<top*0.03)at++; // skip the silence that mp3 adds in front
+      return {m:x.m,soft:x.soft,rms:x.rms,buf,at:Math.max(0,at/buf.sampleRate-0.002)};}));
+  }catch(e){} // the simple synth sound stands in
+}
+// one note on an answer instrument. slide bends up into it from that many half steps below. Returns its volume, to let go early.
+function answerNote(kind,t,m,len,v,slide=0,out=bus.lead){
+  t=Math.max(t,ctx.currentTime);if(samples[kind]){sample(kind,t,m,len,v,out);return null;}
+  const all=players[kind];if(!all){voice(kind,t,m,len,v*(kind==='piano'?0.2:kind==='strings'?0.035:0.1));return null;}
+  const list=all.some(x=>x.soft)?all.filter(x=>!!x.soft===v<0.75):all,x=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),n=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.pow(2,(m-x.m)/12);
+  n.buffer=x.buf;const r=n.playbackRate,low=Math.pow(2,-slide/12);r.setValueAtTime(rate*low,t);
+  if(slide){const wait=kind==='steel'?Math.min(0.09,len*0.2):0.015,go=kind==='steel'?Math.min(0.16,len*0.35):0.07;r.setValueAtTime(rate*low,t+wait);r.exponentialRampToValueAtTime(rate,t+wait+go);}
+  if(kind==='steel'&&len>0.55){const l=ctx.createOscillator(),d=ctx.createGain();l.frequency.value=5.2;d.gain.setValueAtTime(0,t+0.35);d.gain.linearRampToValueAtTime(14,t+0.8);l.connect(d).connect(n.detune||r);if(!n.detune)d.gain.value=0;l.start(t);l.stop(t+len+0.6);} // the bar starts to shake once the note has settled
+  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise={piano:0.002,steel:0.02,fiddle:0.012,strings:0.25}[kind],fall={piano:0.09,steel:0.11,fiddle:0.05,strings:0.22}[kind];
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+rise);g.gain.setTargetAtTime(0,t+Math.max(rise,len),fall);
+  n.connect(g).connect(out);n.onended=()=>g.disconnect();n.start(t,x.at);n.stop(t+len+fall*7);return g;
+}
+// The answer is written when its turn comes, from the chords it will be played over, and checked again note by note
+let solo=null,soloEnd=0,soloBeat=null,padNow=null;
 function extras(t,i,len,six){
-  const {root,type}=chordNow();if(root===null)return;
-  const vol=0.5,third=type[0]==='m'&&type!=='maj7'?3:4,base=60+root%12;
-  if(i===0){bar++;if($('pad').checked)for(const n of [0,third,7,type==='maj7'?11:type.includes('7')?10:12])voice('strings',t,base+n,six*len,vol*0.07);}
-  // answer in the second half of every other bar
-  const kind=$('lead').value,half=len/2;
-  if(!kind||bar%2||i!==Math.floor(half))return;
-  if($('when').value==='pause'&&ctx.currentTime-strum<six*5)return;
-  const tones=[0,third,7,12],lick=LICKS[(bar/2)%LICKS.length],gap=Math.floor((len-i)/4)*six||six;
-  lick.forEach((n,k)=>voice(kind,t+k*gap,base+tones[n],k===3?gap*2:gap,vol*(kind==='piano'?0.4:0.2)));
+  const o=known()?outlook(i,len):null,c=o?o.now[i]:chordNow(),is=c&&c.root!==null,ahead=k=>o&&i+k<len?o.now[i+k]:null;
+  // strings: hold each chord until it changes, moving to the nearest notes of the next one
+  if(!$('pad').checked||!is){if(padNow){for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t,0.15);padNow=null;}}
+  else if(i===0||!padNow||!Answer.same(padNow.c,c)){
+    const m=Answer.hold(c,padNow&&padNow.m);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,0.14);}
+    padNow={c,m,g:m.map(n=>answerNote('strings',t,n,six*(len-i)+0.1,1,0,bus.pad))};
+  }
+  const kind=$('lead').value;if(!kind){solo=null;return;}
+  const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*2),bars=loop.chart.length/len;
+  const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
+  if(i===from&&mine&&is&&!lesson&&!($('when').value==='pause'&&ctx.currentTime-strum<six*5)){
+    const chords=Array.from({length:len-from},(_,k)=>{const x=o?o.now[from+k]:c;return x.root===null?c:x;}),after=o&&o.next&&o.next.root!==null?o.next:null;
+    const got=Answer.phrase({kind,chords,next:after,key:o?o.key:past.length>3?BassLines.keyOf(past.slice(-16).flat()):null,beat,sec:six,last:soloEnd,rhythm:soloBeat});
+    if(got.notes.length){solo={notes:got.notes,k:0};soloEnd=got.notes[got.notes.length-1].m;soloBeat=soloBeat?null:got.rhythm;} // the same rhythm twice, then a new one
+  }
+  if(!solo)return;
+  const x=solo.notes.find(n=>n.i===solo.k);if(++solo.k>solo.notes[solo.notes.length-1].i)solo=null;
+  if(!x||!is)return;
+  let m=x.m,pair=x.pair,n=x.n;
+  if(!Answer.fits(m,c)&&(x.main||!Answer.scale(c,o?o.key:null).has(m%12)))m=Answer.snap(m,c); // the chord is not the one it was written for
+  if(pair&&(m!==x.m||!Answer.fits(pair,c)))pair=Answer.under(m,c);
+  if(x.main)for(let k=1;k<n;k++){const y=ahead(k);if(y&&y.root!==null&&!Answer.fits(m,y)){n=k;break;}} // let go when the chord moves on
+  const at=t+0.006+gauss()*0.004,time=six*n*(x.main?0.96:1.02);
+  if(kind==='piano'&&x.slide&&m===x.m){answerNote('piano',at-0.01,m-x.slide,0.05,x.v*0.7);answerNote('piano',at+0.05,m,time-0.05,x.v);}
+  else answerNote(kind,at,m,time,x.v,x.slide);
+  if(pair)answerNote(kind,at+(kind==='piano'?0.004:0.012),pair,time,x.v*0.72,kind==='steel'?0:x.slide&&kind==='fiddle'?1:0);
 }
 function cowbell(t,v){if(play('cowbell',t,v*2))return;for(const fr of [560,845]){const o=ctx.createOscillator();o.type='square';o.frequency.value=fr;env(o,t,v*0.4,0.12);}}
 // ---- Looper: keeps the last two minutes of guitar, then cuts out the bars you asked for
@@ -1578,10 +1623,11 @@ function schedule(){
 const known=()=>!!lesson||songActive()||loop.state==='play';
 // a real ending: everyone lands on one last note and lets it ring
 function endSong(t){
+  if(padNow){for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t+1.2,0.4);padNow=null;}solo=null;
   const all=run.plan.flatMap(s=>s.bars.flat()),last=all[all.length-1],home=all[0],c=run.key!==null&&home.root%12===run.key&&!BassLines.same(home,last)&&[5,7].includes((last.root-home.root+12)%12)?home:last;
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
-function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];next=startBeat();
+function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(ctx.currentTime);g.gain.setTargetAtTime(0,ctx.currentTime,0.12);}padNow=solo=null;if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];solo=padNow=soloBeat=null;soloEnd=0;next=startBeat();
     if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
       if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
       const lead=page==='sound'?0:countLead();next=ctx.currentTime+0.1+lead;loop.target=next;clickIn(next,lead);showSong();}

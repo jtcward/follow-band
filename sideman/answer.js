@@ -1,0 +1,96 @@
+// Writes the short phrases an answer instrument plays between your lines, and the chords the strings hold.
+// It sketches a few dozen phrases, throws out any that clash, and keeps the one that sings best.
+// The rules: a note on the beat, a long note and the last note always belong to the chord under them. Notes in between may
+// come from the key, but only on the way by step to the next note. When the next chord is known, the phrase ends on it.
+// No audio and no screen in here. Test: node test/answer-test.js
+(function(root,make){if(typeof module==='object'&&module.exports)module.exports=make();else root.Answer=make();})(this,function(){
+const mod=(x,n)=>((x%n)+n)%n,isMinor=c=>c.type[0]==='m'&&c.type!=='maj7';
+const tones=c=>[0,isMinor(c)?3:4,7,...(c.type==='maj7'?[11]:c.type.includes('7')?[10]:[])].map(x=>mod(c.root+x,12));
+const same=(a,b)=>!!a&&!!b&&a.root!==null&&b.root!==null&&mod(a.root,12)===mod(b.root,12)&&a.type===b.type;
+const fits=(m,c)=>tones(c).includes(mod(m,12));
+// the key's scale, bent to fit the chord. With no key known: the five notes that are always safe over this chord, plus its own
+function scale(c,key){
+  const r=mod(c.root,12),own=tones(c);
+  if(key===null||key===undefined)return new Set([...own,...(isMinor(c)?[0,3,5,7,10]:[0,2,4,7,9]).map(x=>(r+x)%12)]);
+  const s=new Set([0,2,4,5,7,9,11].map(x=>(key+x)%12));
+  for(const p of own){if(!s.has(p)){s.delete((p+1)%12);s.delete((p+11)%12);}s.add(p);}
+  for(const p of own)s.add(p);
+  return s;
+}
+const near=(m,ok)=>{for(let d=0;d<12;d++){if(ok(m-d))return m-d;if(ok(m+d))return m+d;}return m;};
+const snap=(m,c)=>near(m,x=>fits(x,c));
+
+// range, then the rhythms one beat can have (in 16ths): plain ones, and quicker ones for slower songs
+const PLAYERS={
+  piano:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,1,2],[0,2,3]],six:[[0,2,4],[0,4],[0,2]],pair:0.35},
+  steel:{low:59,high:81,mid:69,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
+  fiddle:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.3}};
+// o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
+// beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
+// Gives {notes:[{i,n,m,v,main,slide,pair}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
+function phrase(o){
+  const P=PLAYERS[o.kind]||PLAYERS.piano,rnd=o.rnd||Math.random,pick=a=>a[Math.floor(rnd()*a.length)],n=o.chords.length,beat=o.beat;
+  const chordAt=i=>i<n?o.chords[i]:o.next,quick=o.sec>0.1;
+  let best=null,top=-1e9;const old=o.rhythm,fine=old&&(o.next?old[old.length-1]===n:old[old.length-1]<n);
+  for(let go=0;go<90;go++){
+    let rhythm=fine&&go<60?old:null;
+    if(!rhythm){rhythm=[];for(let b=0;b<n;b+=beat){
+      const cell=pick(beat===6?P.six:quick&&rnd()<0.35?P.quick:P.beat),rest=b===0&&n>beat&&rnd()<0.3;
+      for(const x of cell)if(b+x<n&&!(rest&&x<beat/2))rhythm.push(b+x);}
+      if(o.next)rhythm.push(n);
+      else{const at=n-beat;rhythm=rhythm.filter(x=>x<=at);if(!rhythm.includes(at))rhythm.push(at);}} // nothing known ahead: come to rest inside the bar
+    const N=rhythm.length,gap=k=>(k+1<N?rhythm[k+1]:rhythm[k]+beat*2)-rhythm[k];
+    const main=rhythm.map((i,k)=>k===N-1||i%beat===0||gap(k)>2||k===0||!same(chordAt(i),chordAt(i-1)));
+    const line=[],from=o.last?o.last+Math.round((rnd()-0.5)*8):P.mid+Math.round((rnd()-0.5)*10),dir=rnd()<0.5?1:-1;let aim=from,ok=true;
+    for(let k=0;k<N&&ok;k++){
+      if(!main[k]){line.push(null);continue;}
+      const c=chordAt(rhythm[k]),end=k===N-1;aim+=k?dir*Math.round(rnd()*4)*(rnd()<0.25?-1:1):0;aim=Math.max(P.low,Math.min(P.high,aim));
+      let m=snap(aim,c);if(end){const r=mod(c.root,12),third=(r+(isMinor(c)?3:4))%12;if(rnd()<0.75)m=near(aim,x=>[r,third].includes(mod(x,12)));}
+      if(m<P.low||m>P.high)ok=false;line.push(m);
+    }
+    if(!ok)continue;
+    // the notes in between: from the back, so each can step into the one after it
+    for(let k=N-1;k>=0&&ok;k--)if(line[k]===null){
+      const c=chordAt(rhythm[k]),s=scale(c,o.key),to=line[k+1];let before=k-1;while(before>0&&line[before]===null)before--;
+      const back=line[before],way=back===to?(rnd()<0.5?1:-1):Math.sign(back-to),got=[];
+      for(let d=1;d<=5;d++)for(const w of [1,-1]){const m=to+d*w;if(m<P.low||m>P.high||!s.has(mod(m,12)))continue;if(d<=2||fits(m,c))got.push([m,w===way?3-d*0.4:1-d*0.4]);}
+      if(!got.length){ok=false;break;}
+      got.sort((a,b)=>b[1]-a[1]);line[k]=got[Math.min(got.length-1,Math.floor(rnd()*rnd()*3))][0];
+    }
+    if(!ok)continue;
+    let score=rnd()*0.8;const all=o.last?[o.last,...line]:line;
+    for(let k=1;k<all.length;k++){const d=Math.abs(all[k]-all[k-1]);score-=d===0?1.2:d<=2?0:d<=4?0.15:d<=7?0.7:d===12?1.5:2.5;
+      if(k>1&&Math.abs(all[k]-all[k-2])===0)score-=0.4;}
+    const width=Math.max(...line)-Math.min(...line);if(width<3)score-=1.5;if(width>12)score-=1;score-=Math.abs(line[N-1]-P.mid)*0.06;
+    const c=chordAt(rhythm[N-1]);if(mod(line[N-1]-c.root,12)===7)score-=0.4;
+    if(score>top){top=score;best={line,rhythm,main};}
+  }
+  if(!best)return {notes:[],rhythm:null};
+  const {line,rhythm,main}=best,N=line.length;
+  const notes=line.map((m,k)=>{
+    const i=rhythm[k],end=k===N-1,len=end?beat*(o.kind==='piano'?2:2.5):rhythm[k+1]-i,c=chordAt(i),x={i,n:len,m,main:main[k],v:Math.min(1,(end?0.8:i%beat===0?0.78:0.62)+(rnd()-0.5)*0.08),slide:0,pair:0};
+    if(main[k]&&len>=2){
+      const up=(c.root!==null)&&mod(m-c.root,12),third=up===3||up===4;
+      if(o.kind==='steel'&&(end||third||rnd()<0.4))x.slide=up===3?1:2;
+      if(o.kind==='fiddle'&&(end||rnd()<0.35))x.slide=1;
+      if(o.kind==='piano'&&up===4&&rnd()<0.6)x.slide=2; // the slip note: the one below, crushed into the third
+      if(rnd()<(end?1:P.pair))x.pair=under(m,c);
+    }
+    return x;});
+  return {notes,rhythm};
+}
+// a second note from the chord, a third to a sixth below
+function under(m,c){for(const d of [4,3,5,8,9])if(fits(m-d,c)&&m-d>=52)return m-d;return 0;}
+// a held chord of four notes, moving as little as it can from the one before
+function hold(c,prev){
+  const t=tones(c),low=54,high=74;let best=null,top=1e9;
+  for(let b=low;b<=62;b++)if(t.includes(b%12)){
+    const got=[b];for(let m=b+3;m<=high&&got.length<4;m++)if(t.includes(m%12)&&m-got[got.length-1]>=3)got.push(m);
+    if(got.length<4||t.some(p=>!got.some(m=>m%12===p)))continue;
+    const cost=prev&&prev.length===4?got.reduce((s,m,k)=>s+Math.abs(m-prev[k]),0):Math.abs(got[3]-70)+(mod(b-c.root,12)?1:0);
+    if(cost<top){top=cost;best=got;}
+  }
+  return best||t.map(p=>near(62,x=>mod(x,12)===p)).sort((a,b)=>a-b);
+}
+return {phrase,hold,snap,fits,same,tones,scale,under,PLAYERS};
+});
