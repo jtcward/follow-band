@@ -300,7 +300,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 </div>
 </main>
 <nav id="appTabs" aria-label="Main"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</button><button data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h8M4 16h6"/><circle cx="15.5" cy="17.5" r="2.2"/><path d="M17.7 17.5V8l3 1.2"/></svg>Songs</button><button data-tab="sets"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="17" rx="2.5"/><path d="M9 4.5a3 3 0 0 1 6 0M9 11h6M9 16h6"/></svg>Set lists</button><button data-tab="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="9" cy="7" r="1.4"/><circle cx="15" cy="7" r="1.4"/><circle cx="12" cy="15.5" r="3"/></svg>Pedal</button><button data-tab="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Setup</button></nav>
-<input id="vInt" type="range" min="0" max="1" step="0.05" value="0.5" hidden><input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="vLoop" type="range" min="0" max="1.5" step="0.05" value="1" hidden><select id="feel" hidden></select>
+<input id="feelTime" type="hidden" value=""><input id="vInt" type="range" min="0" max="1" step="0.05" value="0.5" hidden><input id="vDrums" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vBass" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vLead" type="range" min="0" max="1.5" step="0.05" value="0.8" hidden><input id="vPad" type="range" min="0" max="1.5" step="0.05" value="0.6" hidden><input id="vLoop" type="range" min="0" max="1.5" step="0.05" value="1" hidden><select id="feel" hidden></select>
 <script>
 // This app keeps its own saved data. The first time, it copies the song, bass taste and loop tone from the original Follow Band.
 try{if(!localStorage.getItem('sideman.started')){for(const k of ['song','taste','tone']){const v=localStorage.getItem('followband.'+k);if(v!==null)localStorage.setItem('sideman.'+k,v);}localStorage.setItem('sideman.started','1');}}catch(e){}
@@ -1144,7 +1144,7 @@ const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+
 let recPart=null,recBars=0,base=null;const takes={};
 // a song plays from its sheet; on the pedal's own pages START and LOOP follow your playing
 const songActive=()=>(song.on||page==='sound')&&!!window.Songs&&Songs.onSheet()&&!recPart&&!ed&&!lesson;
-const MIX=['vInt','vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
+const MIX=['vInt','vDrums','vBass','vLead','vPad','vLoop','lead','feel','feelTime'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
 function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;}
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
@@ -1539,6 +1539,22 @@ function outlook(i,len){
 // How much the band plays. In the middle the styles are as written. Turned down, the light hits between the beats go first, then the
 // off-beats, and the bass holds its main notes. Turned up, the cymbals fill in, the drums hit harder and the bass keeps moving.
 const force=()=>{const x=+$('vInt').value;return {calm:Math.max(0,0.5-x)*2,drive:Math.max(0,x-0.5)*2};};
+// Half time and double time: the chords, bars and BPM stay put, and so do the cymbals. The kick and snare pattern is spread over two bars,
+// or played twice in each. A bar of three beats has no even half, so waltzes stay as they are.
+const timeOf=p=>{const v=$('feelTime').value;return v&&!lesson&&p.n%(beatLen()*2)===0?v:'';};
+function cells(p,r,i,len,time){ // [hit 0 to 9, place in the pattern, how many 16ths late]
+  const rows=p[r],bar=songActive()?run.bar:barNo,now=+rows[barNo%rows.length][i]||0;if(!time)return [[now,i,0]];
+  const hits=(rows[0].match(/[1-9]/g)||[]).length,busy=hits>8;if(r!=='k'&&r!=='s'&&hits>2)return [[now,i,0]];
+  const out=busy?[[Math.min(now,3),i,0]]:[],get=(b,at,late)=>{const v=+rows[b%rows.length][at]||0;if(v&&(!busy||v>6)&&(!late||v>5))out.push([v,at,late]);};
+  if(time==='half'){if(i%2===0)get(Math.floor(bar/2),i/2+bar%2*len/2,0);}
+  else{const at=i*2%len,b=bar*2+(i*2>=len?1:0);get(b,at,0);get(b,at+1,0.5);}
+  return out.length?out:[[0,i,0]];
+}
+function timeBass(notes,chords,len,time){
+  if(!notes||!time)return notes;const l=notes.filter(x=>!x.x).sort((a,b)=>a.i-b.i);
+  if(time==='half'){const keep=l.filter((x,k)=>k===0||x.i===len/2||(x.i&&chords[x.i]&&chords[x.i-1]&&!BassLines.same(chords[x.i],chords[x.i-1])));return keep.map((x,k)=>({...x,n:(k+1<keep.length?keep[k+1].i:len)-x.i}));}
+  return l.flatMap((x,q)=>{const room=(q+1<l.length?l[q+1].i:len)-x.i,k=Math.max(1,Math.floor(room/2));return k===1?[x]:Array.from({length:k},(_,j)=>({...x,i:x.i+j*2,n:Math.min(x.n,2),v:j%2?x.v*0.8:x.v,lead:j===k-1&&x.lead}));});
+}
 function shapeHit(r,i,v,len,p,{calm,drive}){
   const beat=beatLen();
   if(calm&&v){if(!(r==='k'&&i===0)&&v<calm*(i%beat===0?0.35:i%2===0?0.8:1.1))return 0;return v*(1-0.45*calm);}
@@ -1567,9 +1583,9 @@ function writeBar(i,len,six,p){
   if(i>0){if(!o.known)o.now=Array(len).fill(chordNow());o.next=o.known?o.next:null;}
   if(lesson){const l=lesson.pair[lesson.side],b=lesson.at%lesson.chords.length;bassBar={chords:o.now,notes:l.bars[b],from:0};return;}
   const end=filling?2:nudge||(songActive()?run.bar:barNo)%4===3?1:0,wide=k=>k&&k.root!==null?k:null;
-  const plan=BassLines.plan({style:$('feel').value,rows:p.b,beat:beatLen(),chords:o.now.map(c=>c.root===null?o.now[i]:c),next:wide(o.next),key:o.key,hits:groove,end,from,taste,...bassMem});
+  const plan=BassLines.plan({style:$('feel').value,rows:p.b,beat:beatLen(),chords:o.now.map(c=>c.root===null?o.now[i]:c),next:wide(o.next),key:o.key,hits:timeOf(p)?null:groove,end,from,taste,...bassMem});
   if(i===0||plan.land)bassMem={land:plan.land,prev:plan.prev,was:plan.was};else bassMem={...bassMem,land:null,prev:plan.prev};
-  bassBar={chords:o.now,notes:shapeBass(plan.notes,o.now,len,force()),guess:bassBar&&bassBar.guess,wrong:i>0};
+  bassBar={chords:o.now,notes:shapeBass(timeBass(plan.notes,o.now,len,timeOf(p)),o.now,len,force()),guess:bassBar&&bassBar.guess,wrong:i>0};
 }
 let barNo=-1,fillPat=null,fillLen=0,crashDue=false,nudge=false,drift=0;
 function schedule(){
@@ -1612,13 +1628,13 @@ function schedule(){
     }
     // swing: push the off-beat eighth towards the last triplet of the beat, or the off-beat 16th later
     const t=next+drift+(p.swing&&i%4===2?six*2/3*p.swing:0)+(p.sw16&&i%2?six*p.sw16:0);
-    const lay=(p.lay||0)/1000,power=force(),row=r=>{const c=p[r][barNo%p[r].length][i];return shapeHit(r,i,c>='1'?c/9:0,len,p,power);};
+    const lay=(p.lay||0)/1000,power=force(),time=timeOf(p),strums1=time?null:groove,made={},row=r=>{if(made[r]===undefined){made[r]=0;for(const [c,at,late] of cells(p,r,i,len,time)){const v=shapeHit(r,at,c/9,len,p,power);if(late){if(v&&!(fillPat&&i>=len-fillLen))strike(r,t+late*six+gauss()*0.002,v);}else made[r]=Math.max(made[r],v);}}return made[r];};
     const at=(r,late=0)=>t+late+gauss()*(r==='k'?0.0018:0.003);
     const f=fillPat&&i>=len-fillLen?i-len+fillLen:-1,big=(filling?1:0.75)*(1-0.5*power.calm);
     if(f>=0){for(const r in fillPat){const c=fillPat[r][f];if(c>='1')strike(r,at(r,lay*0.5),c/9*big);}if(filling)crashDue=true;}
-    else if(groove?groove.includes(i)&&(power.calm<0.4||i%beatLen()===0):row('k'))strike('k',at('k'),row('k')||0.8*(1-0.45*power.calm));
+    else if(strums1?strums1.includes(i)&&(power.calm<0.4||i%beatLen()===0):row('k'))strike('k',at('k'),row('k')||0.8*(1-0.45*power.calm));
     const crash=f<0&&crashDue;
-    if(crash){crashDue=false;strike('crash',at('crash'),p.kit==='rock'?0.9:0.65);if(!row('k')&&!groove)strike('k',at('k'),0.9);}
+    if(crash){crashDue=false;strike('crash',at('crash'),p.kit==='rock'?0.9:0.65);if(!row('k')&&!strums1)strike('k',at('k'),0.9);}
     if(f<0){
       if(row('s'))strike('s',at('s',lay),row('s'));
       if(row('r'))strike('r',at('r',lay),row('r'));
@@ -1643,10 +1659,10 @@ function schedule(){
     if(note){
       pluck(t+lay*0.6+gauss()*0.0025,note.m,note.x?0.045:six*note.n,note.v);
       // the kick leans on the last note before a change, so the two arrive together
-      if(note.lead&&i>=len-2&&f<0&&!row('k')&&!(groove&&groove.includes(i))&&Math.random()<0.5)strike('k',at('k'),0.45);
+      if(note.lead&&i>=len-2&&f<0&&!row('k')&&!(strums1&&strums1.includes(i))&&Math.random()<0.5)strike('k',at('k'),0.45);
     }
     // a chord that changes inside the bar gets a kick under it
-    if(i>0&&f<0&&bassBar&&bassBar.chords&&known()&&!BassLines.same(bassBar.chords[i],bassBar.chords[i-1])&&power.calm<0.5&&!row('k')&&!(groove&&groove.includes(i)))strike('k',at('k'),0.7);
+    if(i>0&&f<0&&bassBar&&bassBar.chords&&known()&&!BassLines.same(bassBar.chords[i],bassBar.chords[i-1])&&power.calm<0.5&&!row('k')&&!(strums1&&strums1.includes(i)))strike('k',at('k'),0.7);
     next+=six+catchUp(six);step++;
   }
 }
