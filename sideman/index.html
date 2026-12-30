@@ -113,11 +113,11 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 #wTop,#wTools,#sTop{display:flex;gap:6px;align-items:center;padding:6px 8px;font-family:-apple-system,system-ui,sans-serif}#sTitle{color:#f2f4f7}#wTop,#sTop{border-bottom:1px solid #1b1f25}#wBack{min-width:40px;font-size:24px;line-height:1}
 #wTitle,#sTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:17px;padding-left:4px}
 #wNow{display:flex;justify-content:space-between;gap:10px;padding:6px 14px;font-size:15px;background:#0a1f14;color:var(--mint)}#wSay{overflow:hidden;text-overflow:ellipsis}#wBar{color:#8b93a1;white-space:nowrap}
-#wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px}#wIn{padding:6px 0 45cqh;line-height:1.4;font-weight:500;font-family:ui-monospace,Menlo,"SF Mono",monospace}
-#wIn .ln{white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 6px;border-radius:8px;cursor:pointer}#wIn .ln.on{background:#0a1f14;box-shadow:inset 3px 0 0 var(--mint)}#wIn .c{display:inline-block;vertical-align:bottom;white-space:pre}
-#wIn .c b{display:block;width:max-content;color:var(--mint);font-weight:700;min-height:1.4em}#wIn .c b.on{color:#001a0d;background:var(--mint);border-radius:4px;box-shadow:0 0 0 2px var(--mint)}
-#wIn .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:#8b93a1;font-weight:700;font-size:17px}#wIn .sec span{flex:1;min-width:0}#wIn .sec button{font-size:14px}#wIn .out{opacity:.4}
-#wIn .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:#8b93a1}#wIn .gap{height:.6em}#wIn .gap+.gap,#wIn .sec+.gap{display:none}
+#wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px}:is(#wIn,#tkIn){padding:6px 0 45cqh;line-height:1.4;font-weight:500;font-family:ui-monospace,Menlo,"SF Mono",monospace}
+:is(#wIn,#tkIn) .ln{white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 6px;border-radius:8px;cursor:pointer}:is(#wIn,#tkIn) .ln.on{background:#0a1f14;box-shadow:inset 3px 0 0 var(--mint)}:is(#wIn,#tkIn) .c{display:inline-block;vertical-align:bottom;white-space:pre}
+:is(#wIn,#tkIn) .c b{display:block;width:max-content;color:var(--mint);font-weight:700;min-height:1.4em}:is(#wIn,#tkIn) .c b.on{color:#001a0d;background:var(--mint);border-radius:4px;box-shadow:0 0 0 2px var(--mint)}
+:is(#wIn,#tkIn) .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:#8b93a1;font-weight:700;font-size:17px}:is(#wIn,#tkIn) .sec span{flex:1;min-width:0}:is(#wIn,#tkIn) .sec button{font-size:14px}:is(#wIn,#tkIn) .out{opacity:.4}
+:is(#wIn,#tkIn) .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:#8b93a1}:is(#wIn,#tkIn) .gap{height:.6em}:is(#wIn,#tkIn) .gap+.gap,:is(#wIn,#tkIn) .sec+.gap{display:none}
 /* live: only the words, like the scroller. The bars float over them and fade out while a song runs */
 .lv,#lvOn,#lvSay{display:none}
 .live .controls,.live #wTop,.live #wNow,.live #wTools{display:none!important}
@@ -135,7 +135,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 .live.locked #wBox{overflow:hidden}.live.locked #wIn{pointer-events:none}.live.locked .lv button:not(#lvLock){pointer-events:none;opacity:.35}
 .live #wIn{padding:62px 0 55cqh}.live #wIn .sec button{display:none}.live #wIn .sec:not(.nx) span::before{content:"["}.live #wIn .sec:not(.nx) span::after{content:"]"}.live #wIn .c b.on{color:var(--mint);background:none;box-shadow:none}
 #wIn .head{display:none}.live #wIn .head{display:block;font:800 1.2em/1.2 -apple-system,system-ui,sans-serif;padding:0 6px}#wIn .head small{display:table;margin-top:8px;border:1px solid #2a2f37;border-radius:8px;padding:3px 10px;font-size:.66em;font-weight:400;color:#8b93a1}
-#wIn .r{white-space:pre}
+:is(#wIn,#tkIn) .r{white-space:pre}
 #wTools{border-top:1px solid #1b1f25}#wTools button,#wTools select{flex:1;min-width:0;white-space:nowrap;padding:0 6px}#wTools{flex-wrap:wrap}#wTools[hidden]{display:none}#wTools #wMode{flex:1 1 55%}#wTools #wSave{flex:1 1 30%}#wTools #wSpeed{flex:2 1 40%}
 #pgSet select,#sFields select,#pgPaste textarea{border:1px solid var(--line);border-radius:6px;background:var(--key);color:var(--soft);padding:0 6px;height:42px;min-width:0}
 #pgPaste textarea{width:100%;height:max(120px,45cqh);padding:8px;font:16px/1.35 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto;resize:none}#pgPaste{container-type:size}
@@ -147,6 +147,13 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 .card svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.card .grip{touch-action:none;cursor:grab}.card.drag{position:relative;z-index:2;background:#1a2027}.card.slide{transition:transform .15s}
 .card input[type=checkbox]{width:26px;height:26px;border-radius:8px}.card input[type=checkbox]::before{content:""}.card input[type=checkbox]:checked::before{content:"\2713";font:800 17px system-ui}#pgSets .stick{position:sticky;top:0;z-index:3;background:#000;padding-bottom:10px}
 #lvPos{flex:none;color:#8b93a1;font-size:14px}#lvPos:empty{display:none}
+#pgTake{--mint:var(--lit)}.full #songMsg{position:sticky;top:-12px;z-index:2;background:#000;padding:8px 0;margin:0}
+/* recording a part: its words and chords, the count, and one big button */
+.full #pgTake{display:flex;flex-direction:column;padding:0;overflow:hidden}#tkBox{flex:1;min-height:0;position:relative;overflow:hidden auto;padding:0 10px}#tkBox #tkIn{padding-bottom:24px}
+#tkDock{flex:none;padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #1b1f25;display:flex;flex-direction:column;gap:10px}#tkDock .row2{display:flex;gap:8px}#tkDock .row2>*{flex:1;min-width:0}
+#tkNow{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;line-height:1.3}#tkNow b{font-size:40px;line-height:44px;color:var(--lit);min-width:28px}#tkNow b:empty{display:none}
+.full #pgTake #tkGo{min-height:58px;width:100%;font-size:19px}.full #pgTake #tkGo:disabled{opacity:.5}
+@media(orientation:landscape) and (max-height:500px){.full #pgTake{flex-direction:row}#tkDock{width:290px;border-top:0;border-left:1px solid #1b1f25;justify-content:flex-end}}
 /* the hardware */
 .controls{display:flex;flex-direction:column;gap:12px}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -211,6 +218,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <div id="lvBar" class="lv"><button id="lvMode" aria-label="What the sheet follows"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></button><button id="lvPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5l-9 7 9 7z"/><path d="M5 5v14"/></svg></button><button id="lvPedal" aria-label="Show the band controls">Band</button><button id="lvPlay" aria-label="Start"></button><button id="lvNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l9 7-9 7z"/><path d="M19 5v14"/></svg></button><button id="lvEdit" aria-label="Edit this song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg></button><button id="lvLock" aria-label="Lock the screen"></button></div></div>
 <div id="wTools" hidden><select id="wMode" aria-label="What the sheet follows"></select><button id="wSave">Save band</button><select id="wSpeed" aria-label="Speed"></select><button id="wLess" aria-label="Smaller words">A&minus;</button><button id="wMore" aria-label="Bigger words">A+</button></div></div>
 <div id="pgPaste" class="page" hidden></div>
+<div id="pgTake" class="page" hidden><div id="tkBox"><div id="tkIn"></div></div><div id="tkDock"><div id="tkNow" role="status"><b id="tkCount"></b><span id="tkSay"></span></div><div class="row2" id="tkSet"><select id="tkPer" aria-label="How long each chord lasts"></select><button id="tkTap"></button></div><button id="tkGo" class="sel">Record</button></div></div>
 <div id="songSheet" class="page" hidden>
 <div class="two"><button id="sText">Edit words and chords</button></div>
 <div id="sFields"></div>
@@ -960,7 +968,7 @@ function trimLoop(t0,end,len,six){
     let s=0;for(const x of d)s+=x*x;levels.push(Math.sqrt(s/d.length));
     struck.push(strums.some(x=>x.t>=from-six&&x.t<from+bar-2*six));
   }
-  const keep=$('smart').checked?liveBars(levels,struck,+$('gate').value):levels.length;
+  const keep=$('smart').checked&&!(recPart&&recBars)?liveBars(levels,struck,+$('gate').value):levels.length;
   loop.chart.length=Math.min(loop.chart.length,levels.length*len);loop.grooves.length=Math.min(loop.grooves.length,levels.length); // anything after the end was not kept
   if(keep<levels.length){loop.chart.length=keep*len;loop.grooves.length=Math.min(loop.grooves.length,keep);$('msg').textContent='Trimmed '+(levels.length-keep)+' quiet bar(s) from the end.';}
   return keep*bar;
@@ -1028,6 +1036,7 @@ function grooveFrom(end,len,six){
   return [...steps].sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]).sort((a,b)=>a-b);
 }
 function loopStep(t,i,len,six){
+  if(recPart&&i%beatLen()===0&&loop.state!=='off'&&window.Songs&&Songs.hush())click(t,i===0); // a song's first loop is played to the click alone
   if(i===0){
     const learned=grooveFrom(t,len,six);
     if((loop.state==='rec'||loop.state==='closing')&&loop.chart.length)loop.grooves.push(learned);
@@ -1037,7 +1046,7 @@ function loopStep(t,i,len,six){
   }
   if(i===0){
     if(loop.state==='armed'&&t>=loop.target-0.02){loop.state='rec';loop.t0=t;loop.six=six;loop.chart=[];loop.grooves=[];loopShow();}
-    else if(loop.state==='closing'&&loop.chart.length&&t>=loop.target-0.02){finishLoop(t);groove=$('follow').checked?loop.grooves[0]:null;}
+    else if(loop.chart.length&&((loop.state==='closing'&&t>=loop.target-0.02)||(loop.state==='rec'&&recPart&&recBars&&loop.chart.length>=recBars*len))){finishLoop(t);groove=$('follow').checked?loop.grooves[0]:null;}
   }
   if(loop.state==='rec'||loop.state==='closing'){loop.chart.push({root,type});if(loop.chart.length*loop.six>110)loop.state='closing';}
   else if(loop.state==='play'){
@@ -1051,7 +1060,7 @@ try{const x=JSON.parse(localStorage.getItem('sideman.song'));if(x&&x.parts&&x.se
 const save=()=>{try{localStorage.setItem('sideman.song',JSON.stringify(song));}catch(e){}if(window.Songs)Songs.keep();};
 // a song's chords are written as you finger them; a capo or tuning down moves what is heard by this many semitones
 const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+by+20)%12};
-let recPart=null,base=null;const takes={};
+let recPart=null,recBars=0,base=null;const takes={};
 // a song plays from its sheet; on the pedal's own pages START and LOOP follow your playing
 const songActive=()=>song.on&&!!window.Songs&&Songs.onSheet()&&!recPart&&!ed&&!lesson;
 const MIX=['vDrums','vBass','vLead','vPad','vLoop','lead','feel'];
@@ -1062,9 +1071,10 @@ async function loadTakes(){for(const part of song.parts){try{const x=await db('r
 async function recordPart(part){
   if(!ctx||!tape){await $('on').onclick();if(!tape){$('songMsg').textContent='Could not open the microphone. Allow it for this page and try again.';return;}}
   if(playing)toggle();
-  recPart=part;base=snap();apply(part.mix);show('play');
+  // a part from a chord sheet has a known length, so its recording ends by itself
+  const want=Songs.written(part),bar=P[part.mix&&P[part.mix.feel]?part.mix.feel:$('feel').value].n*15/bpmNow();recBars=want&&want.length*bar<100?want.length:0;
+  recPart=part;base=snap();apply(part.mix);if(page!=='take')Songs.takePage(part);
   countIn();loop.state='armed';loopShow();
-  $('msg').textContent='Recording '+(part.name||'part')+'. Press LOOP to finish.';
 }
 // the recording is finished: keep the audio, chords and strum feel with the part
 function keepTake(part,end){
@@ -1073,12 +1083,14 @@ function keepTake(part,end){
   later(end+late+0.3,async()=>{
     chart=await exactChart(t0+late,chart.length,six);
     let last='';const name=c=>c&&c.root!==null?(last=chordName(moved(c,-capo()))):last;
-    const text=[...Array(bars).keys()].map(b=>{const x=name(chart[b*len+Math.floor(len*0.3)]),y=name(chart[b*len+Math.floor(len*0.8)]);return x&&y&&x!==y?x+','+y:y||x;}).join(' ');
-    const rec={...record(t0+late,bars*len*six,len*six,chart,len),bpm,grooves,bars,play:true},buf=takeSound(rec);
-    takes[part.id]={...rec,buf};part.chords=text;part.mix=mix;save();
+    const heard=[...Array(bars).keys()].map(b=>{const x=name(chart[b*len+Math.floor(len*0.3)]),y=name(chart[b*len+Math.floor(len*0.8)]);return x&&y&&x!==y?x+','+y:y||x;}).join(' ');
+    const rec={...record(t0+late,bars*len*six,len*six,chart,len),bpm,grooves,bars,heard,play:true},buf=takeSound(rec);
+    // the sheet says what the chords are: listening is only for parts without any. A recording that is too short for its part waits for you to decide.
+    const want=Songs.written(part),ok=!want||want.length%bars===0&&want.every((x,i)=>x===want[i%bars]),text=want?want.join(' '):heard;rec.play=ok;
+    takes[part.id]={...rec,buf};part.chords=text;part.typed=false;if(want&&text!==part.made)part.typed=true;part.mix=mix;save();
     try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){}
     if(playing)toggle();apply(base);recPart=null;show('song');
-    $('songMsg').textContent=(part.name||'Part')+' recorded: '+bars+' bars. '+(hot(rec.data)?'It is distorting: turn down the gain on your interface and record again.':'Check the chords below.');
+    $('songMsg').textContent=(part.name||'Part')+' recorded: '+bars+(bars===1?' bar':' bars')+'. '+(hot(rec.data)?'It is distorting: turn down the gain on your interface and record again.':!ok?'The part has '+want.length+', so this recording is not used yet. Record it again, or tap Use the chords it heard.':want?'It uses the chords from your sheet.':'Check the chords below.');
   });
 }
 const run={sec:0,bar:0,rep:false,skip:false,cur:null,plan:[]};
@@ -1151,20 +1163,24 @@ function el(tag,props,...kids){const e=Object.assign(document.createElement(tag)
 function drawSong(){
   $('songOn').checked=song.on;
   $('parts').replaceChildren(...song.parts.map(part=>{
-    const bad=el('div',{className:'bad'}),check=()=>{const b=badOf(part.chords);bad.textContent=b.length?'Not understood, bar will be skipped: '+b.join(' '):barsOf(part.chords).length+' bars';};
+    const bad=el('div',{className:'bad'}),check=()=>{const b=badOf(part.chords);bad.textContent=b.length?'Not understood, bar will be skipped: '+b.join(' '):(n=>n+(n===1?' bar':' bars'))(barsOf(part.chords).length);};
     const name=el('input',{value:part.name,placeholder:'Part name',oninput:e=>{part.name=e.target.value;save();drawSeq();}});
     const del=el('button',{textContent:'Delete',onclick:()=>{song.parts=song.parts.filter(x=>x!==part);song.seq=song.seq.filter(s=>s.id!==part.id);save();drawSong();}});
-    const chords=el('input',{className:'wide',value:part.chords,placeholder:'D C G D',autocapitalize:'characters',autocomplete:'off',spellcheck:false,oninput:e=>{part.chords=e.target.value;check();save();}});
+    const chords=el('input',{className:'wide',value:part.chords,placeholder:'D C G D',autocapitalize:'characters',autocomplete:'off',spellcheck:false,oninput:e=>{part.chords=e.target.value;part.typed=true;check();save();}});
     chords.setAttribute('autocorrect','off');chords.autocapitalize='off';
     const style=el('select',{className:'wide',onchange:e=>{part.style=e.target.value;save();}},new Option('Keep current style',''),...Object.keys(P).map(n=>new Option(n,n)));
     style.value=part.style||'';check();
     style.onchange=e=>{part.style=e.target.value;if(part.mix&&part.style)part.mix.feel=part.style;save();drawSong();};
     const take=takes[part.id];
-    const rec=el('button',{textContent:take?'Re-record loop':'Record loop',onclick:()=>recordPart(part)});
+    const rec=el('button',{textContent:take?'Re-record loop':'Record loop',onclick:()=>{if(playing)toggle();Songs.takePage(part);}});
     const keep=el('button',{textContent:'Use current sound',onclick:()=>{part.mix=snap();part.style=part.mix.feel;save();drawSong();$('songMsg').textContent='Saved the current style, volumes and instruments to '+part.name+'.';}});
     const info=el('div',{className:'wide',textContent:(part.mix?'Own sound: '+(part.style||part.mix.feel):'Uses main screen sound')+(take?' | '+take.bars+'-bar loop at '+take.bpm+' BPM':'')});
     const extra=take?[el('button',{className:'wide',textContent:'Edit loop: trim and fix chords',onclick:()=>openEdit(takeClip(part),part)}),el('label',{},el('input',{type:'checkbox',checked:take.play,onchange:async e=>{take.play=e.target.checked;const {buf,...rec}=take;try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(x){}}}),' Play my guitar'),
       el('button',{textContent:'Erase loop',onclick:async()=>{delete takes[part.id];try{await db('readwrite',s=>s.delete('take_'+part.id));}catch(x){}drawSong();}})]:[];
+    // the sheet's chords and the ones the recording heard: either can be put back
+    const use=async(text,typed)=>{part.chords=text;part.typed=typed;save();if(take){const w=chordWords(text);take.play=w.length%take.bars===0&&w.every((x,i)=>x===w[i%take.bars]);const {buf,...x}=take;try{await db('readwrite',s=>s.put(x,'take_'+part.id));}catch(e){}}drawSong();};
+    if(part.src&&part.made&&part.chords!==part.made)extra.unshift(el('button',{className:'wide',textContent:'Use the chords from the sheet',onclick:()=>use(part.made,false)}));
+    if(part.src&&take&&take.heard&&take.heard!==part.chords)extra.unshift(el('button',{className:'wide',textContent:'Use the chords it heard: '+take.heard,onclick:()=>use(take.heard,true)}));
     return el('div',{className:'part'},name,del,chords,style,bad,rec,keep,...extra,info);
   }));
   drawSeq();
@@ -1179,10 +1195,15 @@ function drawSeq(){
       el('button',{textContent:'Up',onclick:()=>move(i,-1)}),el('button',{textContent:'Down',onclick:()=>move(i,1)}),
       el('button',{textContent:'Remove',onclick:()=>{song.seq.splice(i,1);save();drawSeq();}})));}));
 }
+// a soft click, higher on the first beat of a bar
+const CLICK=0.07;
+function click(t,one){
+  const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=one?1700:1200;
+  g.gain.setValueAtTime(CLICK,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.06);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.07);loop.nodes.push(o);
+}
 function clickIn(at,lead){
-  const per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();if(window.Songs&&Songs.hush())return;
-  for(let k=1;k*per<=lead+0.01;k++){const o=ctx.createOscillator(),g=ctx.createGain(),t=at-k*per;o.frequency.value=k%meter?1200:1700; // the first beat of a bar is higher
-    g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.06);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.07);loop.nodes.push(o);}
+  const per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();if(window.Songs&&Songs.hush()&&!recPart)return;
+  for(let k=1;k*per<=lead+0.01;k++)click(at-k*per,k%meter===0);
 }
 // ---- Loop editor. A clip is a whole recording plus the part of it that plays:
 // {data, rate, six, len (16ths in a bar), feel, chart (one chord per 16th), grooves (one per bar), from, to (16ths, may be fractions),
@@ -1244,9 +1265,9 @@ async function saveTake(){
   const {clip:c,part,trimmed}=ed,old=takes[part.id],{steps,six,chart:heard,grooves}=played(c),bars=Math.ceil(steps/c.len),chart=fillStart(heard),words=[];
   if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>moved(chart[Math.min(a+i,steps-1)],-capo()))));
   if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
-  const rec={...clipPart(c),rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,play:old.play};
+  const rec={...clipPart(c),rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,heard:old.heard,play:old.play};
   if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,pre:c.pre,post:c.post,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
-  takes[part.id]={...rec,buf:takeSound(rec)};part.chords=words.join(' ');save();drawSong();
+  takes[part.id]={...rec,buf:takeSound(rec)};part.chords=words.join(' ');part.typed=true;save();drawSong();
   $('songMsg').textContent=(part.name||'Part')+' updated: '+lengthText(steps,c)+'.';
   try{await db('readwrite',s=>s.put(rec,'take_'+part.id));}catch(e){$('songMsg').textContent='Updated for now, but this device could not save the loop. It will be back to the old one next time.';}
 }
@@ -1570,7 +1591,7 @@ $('tA').onclick=()=>hearSide(0);$('tB').onclick=()=>hearSide(1);$('tPickA').oncl
 $('tUndo').onclick=()=>{taste=JSON.parse(lesson.undo.pop());keepTaste();lessonShow();};
 $('tReset').onclick=()=>{lesson.undo.push(JSON.stringify(taste));taste=BassLines.newTaste();keepTaste();lessonShow();};
 // ---- The face of the pedal: pages on the screen, chord digits, lights, knobs
-const PAGES={home:'pgHome',play:'pgPlay',style:'pgStyle',loop:'pgLoop',song:'songSheet',setup:'pgSetup',sounds:'sheet',teach:'pgTeach',set:'pgSet',sets:'pgSets',words:'pgWords',paste:'pgPaste'};
+const PAGES={home:'pgHome',play:'pgPlay',style:'pgStyle',loop:'pgLoop',song:'songSheet',setup:'pgSetup',sounds:'sheet',teach:'pgTeach',set:'pgSet',sets:'pgSets',words:'pgWords',paste:'pgPaste',take:'pgTake'};
 const clipReady=()=>loop.clip&&!['armed','rec','closing'].includes(loop.state);
 function show(to){
   if(ed&&to!=='loop'){closeEdit(to);return;}
@@ -1581,10 +1602,10 @@ function show(to){
 }
 // while a loop is open, the knobs and footswitches trim it; while a chord is being fixed, the screen takes the knobs' space
 // the bar on top of the flat pages; the home page only needs it while something is playing, for its Stop
-function headBar(){const on=['set','sets','song','paste','setup','teach','sounds'].includes(page)||(page==='home'&&playing);if($('sTop').hidden===on){$('sTop').hidden=!on;}document.querySelector('.pedal').classList.toggle('bar',on);}
+function headBar(){const on=['take','set','sets','song','paste','setup','teach','sounds'].includes(page)||(page==='home'&&playing);if($('sTop').hidden===on){$('sTop').hidden=!on;}document.querySelector('.pedal').classList.toggle('bar',on);}
 function view(){
   for(const k in PAGES)$(PAGES[k]).hidden=k!==page||(k==='loop'&&!!ed);
-  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||(page==='words'&&!(window.Songs&&Songs.drawer()));const flat=['home','set','sets','song','paste','setup','teach','sounds'].includes(page),box=document.querySelector('.pedal').classList;box.toggle('stage',flat||page==='words');box.toggle('full',flat);headBar();document.body.classList.toggle('tabbed',!['words','song','paste'].includes(page));box.toggle('live',page==='words'&&!!window.Songs&&Songs.live());$('trim').hidden=!ed||!!ed.sel;
+  $('edit').hidden=$('edStomps').hidden=!ed;$('stomps').hidden=!!ed;$('mix').hidden=!!ed||(page==='words'&&!(window.Songs&&Songs.drawer()));const flat=['take','home','set','sets','song','paste','setup','teach','sounds'].includes(page),box=document.querySelector('.pedal').classList;box.toggle('stage',flat||page==='words');box.toggle('full',flat);headBar();document.body.classList.toggle('tabbed',!['words','song','paste','take'].includes(page));box.toggle('live',page==='words'&&!!window.Songs&&Songs.live());$('trim').hidden=!ed||!!ed.sel;
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.page===page);
   const tab=['play','style','loop'].includes(page)?'play':['teach','sounds'].includes(page)?'setup':page;for(const b of document.querySelectorAll('#appTabs button'))b.setAttribute('aria-current',b.dataset.tab===tab);
   for(const b of document.querySelectorAll('#pgStyle button'))b.classList.toggle('sel',b.dataset.style===$('feel').value);
@@ -1619,7 +1640,7 @@ function face(){
   if(st==='rec'){const t=String(Math.floor(Math.max(0,ctx.currentTime-(ctx.outputLatency||0)-loop.t0)/(p.n*loop.six))+1),b=$('recBar').lastChild;if(b.textContent!==t)b.textContent=t;}
   const box=$('beats');if(box.childElementCount!==n)box.replaceChildren(...Array.from({length:n},()=>el('span',{})));
   [...box.children].forEach((x,i)=>{const c=i===beat?(i?'lit':'one'):'';if(x.className!==c)x.className=c;});
-  put('goTxt','textContent',playing?'STOP':'START');put('sStop','hidden',!playing);if(page==='home')headBar();put('setOn','hidden',!!(ctx&&stream));
+  put('goTxt','textContent',playing?'STOP':'START');put('sStop','hidden',!playing||page==='take');if(page==='home')headBar();put('setOn','hidden',!!(ctx&&stream));
   light('go',playing);light('loop',st==='rec'||st==='play'||(rec&&performance.now()%600<300));
   light('fill',fillReq||(playing&&filling));light('tap',beat>=0&&beat%2===0);
   put('styleBtn','textContent',styleParts($('feel').value)[0]);
