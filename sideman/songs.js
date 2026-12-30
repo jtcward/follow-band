@@ -23,8 +23,11 @@ function take(from,live){
     else{let diff=false;for(const k of FIELDS)if(s[k]!==y[k]&&!(s.mine||[]).includes(k)){s[k]=y[k];diff=true;}if(diff){changed++;if(s.parts)build(s);}}
     s.live=!!live||s.live;
   }
-  const sets=(Array.isArray(from.sets)?from.sets:[]).filter(t=>t&&Array.isArray(t.songIds)).map(t=>({id:String(t.id),name:String(t.name||'Set list'),ids:t.songIds.filter(i=>has.has(i))}));
-  lib.sets=live?sets:[...lib.sets.filter(t=>!sets.some(n=>n.id===t.id)),...sets];
+  const sets=(Array.isArray(from.sets)?from.sets:[]).filter(t=>t&&Array.isArray(t.songIds)).map(t=>({id:String(t.id),name:String(t.name||'Set list'),ids:t.songIds.filter(i=>has.has(i)),live:!!live}));
+  // a set list changed, made or deleted here stays that way; the rest follow the scroller
+  const old=new Map(lib.sets.map(t=>[t.id,t])),gone=lib.gone||[],theirs=new Set(sets.map(t=>t.id)),pickOne=n=>{const t=old.get(n.id);return t&&t.mine?t:n;};
+  if(live)lib.sets=[...sets.filter(t=>!gone.includes(t.id)).map(pickOne),...lib.sets.filter(t=>!theirs.has(t.id)&&(t.mine||!t.live))];
+  else{lib.gone=gone.filter(i=>!theirs.has(i));lib.sets=[...lib.sets.map(t=>{const n=sets.find(n=>n.id===t.id);return n?pickOne(n):t;}),...sets.filter(n=>!old.has(n.id))];}
   return {added,changed,sets:sets.length};
 }
 function sync(){const was=JSON.stringify(lib);take(get(SCROLLER),true);if(JSON.stringify(lib)!==was)store();}
@@ -240,7 +243,7 @@ $('wBand').onclick=()=>{open1=!open1;tools();view();};
 $('wSpeed').onchange=e=>{const v=e.target.value;if(v[0]==='s'){song.scroll=+v[1];store();}else pickSpeed(v);};
 const size=d=>{const n=Math.max(13,Math.min(34,wordSize()+d));try{localStorage.setItem(SIZE,n);}catch(e){}refit();$('wIn').style.fontSize=n+'px';};
 $('wLess').onclick=()=>size(-1);$('wMore').onclick=()=>size(1);
-$('wSave').onclick=saveBand;$('wBack').onclick=()=>show('set');$('wEdit').onclick=()=>show('song');
+$('wSave').onclick=saveBand;$('wBack').onclick=()=>show(listPage());$('wEdit').onclick=()=>show('song');
 for(const t of ['touchstart','wheel'])$('wBox').addEventListener(t,()=>touched=performance.now(),{passive:true});$('wBox').addEventListener('touchmove',()=>touched=performance.now(),{passive:true});
 $('loop').addEventListener('click',()=>{if(page==='words'&&songActive()&&mode()!=='voice')say('Record loops on the pedal: go back and open Loop.');});
 // ---- Your voice moves the sheet. The phone's own speech recognition can't share the microphone with the app on an iPhone,
@@ -299,20 +302,79 @@ function beAt(bpm){full=0;put=0;setTempo(bpm);if(speed!==1){full=bpm;setTempo(bp
 function tempoFor(sec){if(!song.parts.some(p=>p.bpm))return;const bpm=sec.bpm||songTempo();if(bpm)beAt(bpm);}
 function showTempos(){document.querySelectorAll('#wIn .sec').forEach(e=>{const b=e.querySelector('.tp');if(!b)return;const n=sheet.els.indexOf(e),p=partAt(seqOf(sheet.items[n].sec));b.textContent=p&&p.bpm?p.bpm+' BPM':'Tap tempo';});}
 let lock=null;async function awake(){try{if(!lock&&navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);}}catch(e){}}
-addEventListener('click',()=>{if(page==='words'||playing)awake();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){voiceCheck();if(page==='words')awake();if(page==='set'){sync();drawSet();}}});
+addEventListener('click',()=>{if(page==='words'||playing)awake();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){voiceCheck();if(page==='words')awake();if(page==='set'){sync();drawSet();}else if(page==='sets'){if(setView!=='pick'&&!$('pgSets').contains(document.activeElement)){sync();drawSets();}}else if(page==='home'){sync();drawHome();}}});
 // ---- The list
-const inSet=()=>{const t=lib.sets.find(t=>t.id===setId);return t?t.ids.map(i=>lib.songs.find(s=>s.id===i)).filter(Boolean):null;};
-const listed=()=>inSet()||[...lib.songs].sort((a,b)=>a.title.localeCompare(b.title));
+const songsOf=t=>t.ids.map(i=>lib.songs.find(s=>s.id===i)).filter(Boolean),allSongs=()=>[...lib.songs].sort((a,b)=>a.title.localeCompare(b.title));
+// the set list being played decides which song is next; without one it is the alphabet
+const setNow=()=>lib.sets.find(t=>t.id===setId),inSet=()=>{const t=setNow();return t?songsOf(t):null;},listed=()=>{const l=inSet();return l&&l.includes(song)?l:allSongs();};
+const playSet=id=>{setId=id;try{localStorage.setItem('sideman.setId',JSON.stringify(id));}catch(e){}};
 function drawSet(){
-  const pick=el('select',{onchange:e=>{setId=e.target.value;try{localStorage.setItem('sideman.setId',JSON.stringify(setId));}catch(x){}drawSet();}},new Option('All songs ('+lib.songs.length+')',''),...lib.sets.map(t=>new Option(t.name+' ('+t.ids.length+')',t.id)));
-  if(!lib.sets.some(t=>t.id===setId))setId='';pick.value=setId;pick.setAttribute('aria-label','Set list');
-  const rows=el('div',{}),fill=()=>{const q=find.toLowerCase();rows.replaceChildren(...listed().filter(s=>(s.title+' '+(s.artist||'')).toLowerCase().includes(q)).map(row));};
-  const row=s=>el('button',{className:'item'+(s===song?' sel':''),onclick:()=>openSong(s)},el('span',{},s.title,el('em',{textContent:s.artist||''})),el('small',{textContent:s.mix?styleParts(s.mix.feel)[0]:s.tempo?s.tempo+' BPM':''}));
+  const rows=el('div',{}),fill=()=>{const q=find.toLowerCase();rows.replaceChildren(...allSongs().filter(s=>(s.title+' '+(s.artist||'')).toLowerCase().includes(q)).map(row));};
+  const row=s=>el('button',{className:'item'+(s===song?' sel':''),onclick:()=>{playSet('');openSong(s);}},el('span',{},s.title,el('em',{textContent:s.artist||''})),el('small',{textContent:s.mix?styleParts(s.mix.feel)[0]:s.tempo?s.tempo+' BPM':''}));
   const seek=el('input',{placeholder:'Find a song',value:find,oninput:e=>{find=e.target.value;fill();}});seek.setAttribute('aria-label','Find a song');
   const file=el('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:async e=>{const f=e.target.files[0];if(f)load(await f.text());}});
-  const msg=el('p',{id:'setMsg',textContent:lib.songs.some(s=>s.live)?'Your scroller songs and set lists show up here by themselves. Nothing you do here changes the scroller.':'To bring in your scroller songs: in the scroller, open Settings and save a backup, then load that file here.'});msg.setAttribute('role','status');
-  $('pgSet').replaceChildren(el('div',{className:'two'},el('button',{textContent:'Add a song',onclick:()=>paste(null)}),el('button',{textContent:'Load backup',onclick:()=>file.click()}),el('button',{textContent:'Back up',onclick:backup})),file,...(lib.sets.length?[pick]:[]),...(lib.songs.length>12?[seek]:[]),rows,msg);fill();
+  const msg=el('p',{id:'setMsg',textContent:lib.songs.some(s=>s.live)?'Your scroller songs and set lists show up by themselves. Nothing you do here changes the scroller.':'To bring in your scroller songs: in the scroller, open Settings and save a backup, then load that file here.'});msg.setAttribute('role','status');
+  $('pgSet').replaceChildren(el('div',{className:'two'},el('button',{textContent:'Add a song',onclick:()=>paste(null)}),el('button',{textContent:'Load backup',onclick:()=>file.click()}),el('button',{textContent:'Back up',onclick:backup})),file,...(lib.songs.length>12?[seek]:[]),rows,msg);fill();
 }
+// ---- Home: the last song, and the set lists
+function drawHome(){
+  const openSet=id=>{detail=id;setView='detail';show('sets');},last=lib.songs.includes(song)?song:null,n=lib.songs.length;
+  const row=(name,count,id)=>el('button',{className:'item',onclick:()=>id?openSet(id):show('set')},el('span',{textContent:name}),el('small',{textContent:count+(count===1?' song':' songs')}));
+  const arrow=el('i');arrow.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l12 8-12 8z"/></svg>';
+  $('hBody').replaceChildren(...(last?[el('h3',{textContent:'Last song'}),el('button',{className:'go',onclick:()=>openSong(song)},el('span',{},el('b',{textContent:last.title}),el('em',{textContent:last.artist||''})),arrow)]:[]),
+    ...(n?[el('h3',{textContent:lib.sets.length?'Set lists':'Songs'}),...lib.sets.map(t=>row(t.name,songsOf(t).length,t.id)),row('All songs',n,'')]
+      :[el('h3',{textContent:'Songs'}),el('p',{textContent:'No songs here yet. Bring them in from your scroller, or add one.'}),el('button',{className:'go',onclick:()=>show('set')},el('span',{},el('b',{textContent:'Add your songs'})),arrow)]));
+}
+// ---- Set lists: open one, play it in order, change it. Works like the scroller's, and never writes to the scroller.
+let setView='list',detail='',picked=[],pickFind='';
+const getSet=()=>lib.sets.find(t=>t.id===detail),SVG=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const total=t=>{const l=songsOf(t),n=l.length,sec=Math.round(l.reduce((k,s)=>k+(s.len||0),0));return n+(n===1?' song':' songs')+(sec?', '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):'');};
+const changed=t=>{t.mine=true;store();},setPage=v=>{setView=v;$('pgSets').scrollTop=0;drawSets();};
+function drawSets(){
+  const box=$('pgSets'),t=getSet();if(!t&&setView!=='list')setView='list';topBar();
+  if(setView==='detail')return drawSet1(t);if(setView==='pick')return drawPick(t);
+  const name=el('input',{placeholder:'New set list name'});name.setAttribute('aria-label','New set list name');
+  const make=()=>{const n=name.value.trim();if(!n){name.focus();return;}const x={id:'sm'+newId(),name:n.slice(0,100),ids:[]};lib.sets.push(x);changed(x);detail=x.id;setPage('detail');};
+  box.replaceChildren(...lib.sets.map(t=>el('div',{className:'card'+(t.id===setId?' now':'')},el('button',{className:'t',onclick:()=>{detail=t.id;setPage('detail');}},el('span',{textContent:t.name}),el('em',{textContent:total(t)})))),
+    ...(lib.sets.length?[]:[el('p',{textContent:'No set lists yet. Name one here, or bring yours in from the scroller with Load backup on Songs.'})]),el('div',{className:'row2'},name,el('button',{textContent:'Create',onclick:make})));
+}
+function drawSet1(t){
+  const box=$('pgSets'),list=songsOf(t),old=get(SCROLLER),theirs=t.mine&&!!old&&Array.isArray(old.sets)&&old.sets.some(x=>x&&String(x.id)===t.id);
+  const name=el('input',{value:t.name,onchange:()=>{t.name=name.value.trim().slice(0,100)||t.name;name.value=t.name;changed(t);}});name.setAttribute('aria-label','Set list name');
+  const play=s=>{playSet(t.id);openSong(s);};
+  const perform=el('button',{className:'sel',textContent:'Perform',disabled:!list.length,onclick:()=>play(list[0])});
+  const copy=el('button',{textContent:'Duplicate',onclick:()=>{const x={id:'sm'+newId(),name:t.name+' copy',ids:[...t.ids]};lib.sets.push(x);changed(x);detail=x.id;setPage('detail');}});
+  const del=el('button',{textContent:'Delete',onclick:()=>{if(arming!==t){arming=t;del.textContent='Tap again';return;}arming=null;lib.sets=lib.sets.filter(x=>x!==t);lib.gone=[...(lib.gone||[]),t.id];if(setId===t.id)playSet('');store();setPage('list');}});
+  const move=(f,to)=>{if(f===to||to<0||to>=list.length)return;list.splice(to,0,list.splice(f,1)[0]);t.ids=list.map(s=>s.id);changed(t);drawSets();const g=$('pgSets').querySelectorAll('.grip')[to];if(g)g.focus({preventScroll:true});};
+  const rows=el('div',{});
+  list.forEach((s,i)=>{const row=el('div',{className:'card'+(s===song?' now':'')}),x=el('button',{innerHTML:SVG('<path d="M7 7l10 10M17 7L7 17"/>'),onclick:()=>{t.ids=list.filter((_,k)=>k!==i).map(s=>s.id);changed(t);drawSets();}});x.setAttribute('aria-label','Remove '+s.title+' from the set');
+    row.append(el('span',{className:'n',textContent:i+1}),el('button',{className:'t',onclick:()=>play(s)},el('span',{textContent:s.title}),el('em',{textContent:s.artist||''})),x,grip(row,rows,i,s.title,move));rows.append(row);});
+  box.replaceChildren(el('div',{className:'row2'},name),el('div',{className:'row2'},perform,copy,del),rows,...(list.length?[]:[el('p',{textContent:'Empty. Tap Add songs.'})]),
+    el('div',{className:'row2'},el('button',{textContent:'Add songs',onclick:()=>{picked=[];pickFind='';setPage('pick');}})),
+    ...(theirs?[el('p',{textContent:'You changed this set list here, so it no longer follows the scroller. The scroller still has its own copy.'}),el('div',{className:'row2'},el('button',{textContent:'Use the scroller\'s copy again',onclick:()=>{t.mine=false;sync();drawSets();}}))]:[]));
+}
+function drawPick(t){
+  const free=allSongs().filter(s=>!t.ids.includes(s.id)),rows=el('div',{}),add=el('button',{className:'sel',onclick:()=>{t.ids.push(...picked.filter(i=>!t.ids.includes(i)));if(picked.length)changed(t);setPage('detail');}}),count=()=>{add.textContent='Add '+picked.length;add.disabled=!picked.length;};
+  const fill=()=>{const q=pickFind.toLowerCase();rows.replaceChildren(...free.filter(s=>(s.title+' '+(s.artist||'')).toLowerCase().includes(q)).map(s=>{const c=el('input',{type:'checkbox',checked:picked.includes(s.id),onchange:()=>{picked=picked.filter(i=>i!==s.id);if(c.checked)picked.push(s.id);count();}});return el('label',{className:'card'},c,el('span',{className:'t'},el('span',{textContent:s.title}),el('em',{textContent:s.artist||''})));}));};
+  const seek=el('input',{placeholder:'Find a song',oninput:e=>{pickFind=e.target.value;fill();}});seek.setAttribute('aria-label','Find a song');
+  $('pgSets').replaceChildren(el('div',{className:'stick'},el('div',{className:'row2'},el('button',{textContent:'Cancel',onclick:()=>setPage('detail')}),add),seek),rows,...(free.length?[]:[el('p',{textContent:'Every song is already in this set list.'})]));fill();count();
+}
+// the handle that drags a song to its new place; the arrow keys work too
+function grip(row,rows,i,name,move){
+  const g=el('button',{className:'grip',innerHTML:SVG('<path d="M5 9h14M5 15h14"/>')}),pn=$('pgSets');let d=null;g.setAttribute('aria-label','Drag to move '+name);
+  const draw=()=>{const dy=d.y-d.y0+pn.scrollTop-d.s0,mid=d.mids[i]+dy;d.to=d.mids.filter((m,k)=>k!==i&&m<mid).length;
+    d.rows.forEach((x,k)=>{const n=k===i?dy:k>i&&k<=d.to?-d.h:k<i&&k>=d.to?d.h:0;x.style.transform=n?'translateY('+n+'px)':'';});};
+  const auto=()=>{if(!d)return;const b=pn.getBoundingClientRect(),v=d.y<b.top+50?-7:d.y>b.bottom-130?7:0;if(v){const o=pn.scrollTop;pn.scrollTop=Math.min(d.max,o+v);if(pn.scrollTop!==o)draw();}d.raf=requestAnimationFrame(auto);};
+  const end=ok=>{if(!d)return;const x=d;d=null;cancelAnimationFrame(x.raf);x.rows.forEach(r=>{r.style.transform='';r.classList.remove('drag','slide');});if(ok&&x.to!==i)move(i,x.to);};
+  g.onpointerdown=e=>{if(d||e.button)return;e.preventDefault();const rs=[...rows.children];d={rows:rs,y:e.clientY,y0:e.clientY,s0:pn.scrollTop,max:pn.scrollHeight-pn.clientHeight,h:row.offsetHeight+10,to:i,mids:rs.map(x=>{const q=x.getBoundingClientRect();return q.top+q.height/2;})};
+    rs.forEach(x=>x.classList.add(x===row?'drag':'slide'));try{g.setPointerCapture(e.pointerId);}catch(x){}auto();};
+  g.onpointermove=e=>{if(d){d.y=e.clientY;draw();}};g.onpointerup=()=>end(true);g.onpointercancel=()=>end(false);
+  g.onkeydown=e=>{const n=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(n){e.preventDefault();move(i,i+n);}};
+  return g;
+}
+$('appTabs').addEventListener('click',e=>{if(page==='sets'&&e.target.closest('[data-tab=sets]'))setView='list';},true);
+// leaving a song goes back to the list it was opened from
+const listPage=()=>{if(!setNow())return 'set';detail=setId;setView='detail';return 'sets';};
 function load(text){
   let d=null;try{d=JSON.parse(text);}catch(e){}
   let n=null;
@@ -352,10 +414,10 @@ function fields(){
     ...(song.text?[pick('Each chord lasts',[[0.5,'Half a bar'],[1,'1 bar'],[2,'2 bars']],song.per||1,v=>{if(playing)toggle();song.per=v;build(song);sheet=null;save();})]:[]),
     ...(song.id&&!song.live?[del]:song.live?[el('p',{textContent:'This song comes from your scroller, so delete it there.'})]:[]));
 }
-$('sBack').onclick=()=>show(page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sPedal').onclick=()=>show('play');$('sStop').onclick=()=>{if(playing)toggle();};
-const topBar=()=>{$('sBack').hidden=page==='set';$('sTitle').textContent=page==='set'?'Songs':page==='song'?song.title||'My song':editing?'Words and chords':'Add a song';};
+$('sBack').onclick=()=>page==='sets'?setPage(setView==='pick'?'detail':'list'):show(['teach','sounds'].includes(page)?'setup':page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sStop').onclick=()=>{if(playing)toggle();};
+const topBar=()=>{$('sBack').hidden=['home','set','setup'].includes(page)||(page==='sets'&&setView==='list');$('sTitle').textContent={home:'Playing',set:'Songs',sets:setView==='pick'?'Add songs':setView==='detail'?'Set list':'Set lists',setup:'Setup',teach:'Teach the bass',sounds:'Your own sounds',song:song.title||'My song'}[page]||(editing?'Words and chords':'Add a song');};
 $('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
-let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','paste'].includes(page);};
+let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','sets','paste','home'].includes(page);};
 // ---- Live: only the words, with the scroller's bars. The pedal comes up when you ask for it, to work on a song.
 let training=false,ran=false,calm=0,woke=false;
 const pedalBox=document.querySelector('.pedal').classList,isLive=()=>page==='words'&&!training,icon=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
@@ -371,7 +433,7 @@ function wake(){clearTimeout(calm);pedalBox.remove('calm');if(isLive()&&playing)
 function liveBar(){
   const l=listed(),i=l.indexOf(song);$('lvPlay').innerHTML=playing?ICON.stop:ICON.play;$('lvPlay').setAttribute('aria-label',playing?'Stop':'Start');
   $('lvMode').hidden=$('lvPrev').hidden=$('lvEdit').hidden=playing;$('lvLock').hidden=!playing;const shut=pedalBox.contains('locked');$('lvLock').innerHTML=shut?ICON.lock:ICON.open;$('lvLock').setAttribute('aria-label',shut?'Unlock the screen':'Lock the screen');
-  $('lvPrev').disabled=i<1;$('lvNext').disabled=i<0||i>=l.length-1;$('lvOn').classList.toggle('on',playing);$('lvTitle').textContent=song.title||'My song';if(playing)$('lvPop').hidden=true;wake();
+  $('lvPrev').disabled=i<1;$('lvNext').disabled=i<0||i>=l.length-1;$('lvOn').classList.toggle('on',playing);$('lvTitle').textContent=song.title||'My song';$('lvPos').textContent=setNow()&&i>=0&&inSet().includes(song)?(i+1)+' / '+l.length:'';if(playing)$('lvPop').hidden=true;wake();
 }
 function nowSec(){if(!sheet||!sheet.sections.length)return '';const on=box1(),n=on?sheet.els.indexOf(on):-1,it=n>=0&&sheet.items[n],s=it&&it.sec>=0?it.sec:0,q=sheet.items.find(x=>x.t==='sec'&&x.sec===s);return q?q.text:'';}
 const seg=(t,on,fn)=>el('button',{className:'seg'+(on?' sel':''),textContent:t,onclick:fn});
@@ -386,11 +448,11 @@ function modePop(){
 }
 function jumpPop(){
   const pop=$('lvPop'),secs=sheet?sheet.items.map((it,n)=>({it,n})).filter(x=>x.it.t==='sec'):[];pop.dataset.is='jump';
-  pop.replaceChildren(el('h3',{textContent:'Jump to a section'}),...secs.map(({it,n})=>seg(it.text,false,()=>{pop.hidden=true;const e=sheet.els[n];touched=0;const w=$('wBox');w.scrollTo({top:Math.max(0,e.offsetTop-64),behavior:'smooth'});if(sheet.sections[it.sec]&&sheet.sections[it.sec].slots.length)startAt(sheet.sections[it.sec].slots[0].line);else{const k=lyric.findIndex(l=>l.item>n);if(mode()==='voice'&&k>=0)startAt(lyric[k].item);}})));pop.hidden=false;
+  pop.replaceChildren(el('h3',{textContent:'Jump to a section'}),...secs.map(({it,n})=>seg(it.text,false,()=>{pop.hidden=true;const e=sheet.els[n];touched=0;const w=$('wBox');w.scrollTo({top:Math.max(0,e.offsetTop-64),behavior:'smooth'});if(sheet.sections[it.sec]&&sheet.sections[it.sec].slots.length)startAt(sheet.sections[it.sec].slots[0].line);else{const k=lyric.findIndex(l=>l.item>n);if(mode()==='voice'&&k>=0)startAt(lyric[k].item);}})),...(setNow()&&!playing?[el('h3',{textContent:setNow().name}),...inSet().map((s,i)=>seg((i+1)+'. '+s.title,s===song,()=>openSong(s)))]:[]));pop.hidden=false;
 }
 const togglePop=(is,fn)=>()=>{if(!$('lvPop').hidden&&$('lvPop').dataset.is===is)$('lvPop').hidden=true;else fn();};
 $('lvMode').onclick=togglePop('mode',modePop);$('lvSec').onclick=togglePop('jump',jumpPop);
-$('lvHome').onclick=()=>show('set');$('lvEdit').onclick=()=>show('song');$('lvPedal').onclick=()=>{open1=true;train(true);};$('wLive').onclick=()=>train(false);
+$('lvHome').onclick=()=>show(listPage());$('lvEdit').onclick=()=>show('song');$('lvPedal').onclick=()=>{open1=true;train(true);};$('wLive').onclick=()=>train(false);
 const step1=d=>{const l=listed(),s=l[l.indexOf(song)+d];if(s)openSong(s);};$('lvPrev').onclick=()=>step1(-1);$('lvNext').onclick=()=>step1(1);
 $('lvLock').onclick=()=>{pedalBox.toggle('locked');liveBar();};
 $('lvPlay').onclick=async()=>{
@@ -410,12 +472,12 @@ window.Songs={hush:()=>bandOff&&isLive(),waits:()=>bandOff&&isLive()&&mode()==='
   keep(){if(!song.id){song.id='fb'+newId();song.title='My song';}if(!lib.songs.includes(song))lib.songs.push(song);store();},
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
-  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
+  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='sets'){sync();drawSets();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
   starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},
   stopped(){side();track.was='';if(singer&&practice===null){singer.goTo(-1);voiceAt=-1;}if(!song.on)track.k=-1;tools();}};
 const mineBefore=!!localStorage.getItem('sideman.song'),nowId=get(NOW);sync();setId=get('sideman.setId')||'';
-const open0=lib.songs.find(s=>s.id===nowId);if(open0)openSong(open0,null);else if(mineBefore)Songs.keep();
+const open0=lib.songs.find(s=>s.id===nowId);if(open0)openSong(open0,null);else if(mineBefore)Songs.keep();show('home');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 })();
