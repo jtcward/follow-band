@@ -28,11 +28,13 @@ const PLAYERS={
   honky:{low:62,high:88,mid:76,beat:[[0,2],[0,2],[0,1,2],[0,2,3]],quick:[[0,1,2,3],[0,1,2],[0,2,3]],six:[[0,2,4],[0,2,4],[0,2,3,4]],pair:0.65,slip:0.85,end:2,roll:0.22},
   wurli:{low:57,high:76,mid:67,beat:[[0,3],[0],[0,2],[0,3]],quick:[[0,3],[0,1,3]],six:[[0,4],[0,2,4],[0]],pair:0.6,slip:0.3,end:2,full:true},
   bells:{low:67,high:88,mid:77,beat:[[0],[0,2],[0]],quick:[[0,2],[0]],six:[[0],[0,4],[0,2,4]],pair:0.45,slip:0,end:3},
+  sax:{low:55,high:77,mid:69,beat:[[0,2],[0],[0,3],[0,2,3]],quick:[[0,1,2],[0,2,3],[0,1,2,3]],six:[[0,2,4],[0,4],[0]],pair:0,end:3.5,sweet:true},
   steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
   fiddle:{low:62,high:83,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.6}};
 // o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
 // beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
-// Gives {notes:[{i,n,m,v,main,slide,pair,crush,blue,gliss,roll}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
+// sweet: steer the passing notes to the five that always sound sweet over the chord.
+// Gives {notes:[{i,n,m,v,main,slide,drop,pair,crush,blue,gliss,roll}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
 function phrase(o){
   if(o.kind==='honky'&&o.beat===4){const got=barrel(o);if(got)return got;}
   const P=PLAYERS[o.kind]||PLAYERS.piano,rnd=o.rnd||Math.random,pick=a=>a[Math.floor(rnd()*a.length)],n=o.chords.length,beat=o.beat;
@@ -60,7 +62,7 @@ function phrase(o){
     for(let k=N-1;k>=0&&ok;k--)if(line[k]===null){
       const c=chordAt(rhythm[k]),s=scale(c,o.key),to=line[k+1];let before=k-1;while(before>0&&line[before]===null)before--;
       const back=line[before],way=back===to?(rnd()<0.5?1:-1):Math.sign(back-to),got=[];
-      for(let d=1;d<=5;d++)for(const w of [1,-1]){const m=to+d*w;if(m<P.low||m>P.high||!s.has(mod(m,12)))continue;if(d<=2||fits(m,c))got.push([m,w===way?3-d*0.4:1-d*0.4]);}
+      for(let d=1;d<=5;d++)for(const w of [1,-1]){const m=to+d*w;if(m<P.low||m>P.high||!s.has(mod(m,12)))continue;if(d<=2||fits(m,c))got.push([m,(w===way?3-d*0.4:1-d*0.4)-(P.sweet&&[5,11].includes(mod(m-c.root,12))?1.6:0)]);}
       if(!got.length){ok=false;break;}
       got.sort((a,b)=>b[1]-a[1]);line[k]=got[Math.min(got.length-1,Math.floor(rnd()*rnd()*3))][0];
     }
@@ -79,9 +81,10 @@ function phrase(o){
     if(main[k]&&len>=2){
       const up=(c.root!==null)&&mod(m-c.root,12),third=up===3||up===4;
       if(o.kind==='steel'&&(third||rnd()<(end?0.6:0.3)))x.slide=up===3?1:2;
+      if(o.kind==='sax'){if(end||k===0||rnd()<0.3)x.slide=up===4||rnd()<0.6?1:2;else if(rnd()<0.2&&scale(c,o.key).has(mod(m+2,12)))x.slide=-2;if(end&&rnd()<0.3)x.drop=true;} // scooped into, or flicked from the note above; sometimes the last one falls away
       if(o.kind==='fiddle'&&(end||rnd()<0.35))x.slide=1;
       if(P.slip&&up===4&&rnd()<P.slip)x.slide=2; // the slip note: the one below, crushed into the third
-      if(rnd()<(end?1:P.pair))x.pair=under(m,c);
+      if(P.pair&&rnd()<(end?1:P.pair))x.pair=under(m,c);
       if(end&&P.roll&&x.pair&&rnd()<P.roll)x.roll=true;
       if(end&&P.full)x.full=true;
     }

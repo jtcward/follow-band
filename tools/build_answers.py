@@ -4,7 +4,8 @@ Get the recordings:
   apt-get download musescore-general-soundfont-lossless && dpkg -x musescore-general-*.deb ms
   npm pack tonejs-instrument-violin tonejs-instrument-guitar-electric-wav, and unpack each in its own folder
   the Wurlitzer: https://github.com/sfzinstruments/GregSullivan.E-Pianos (download the zip and unpack it)
-Run: python3 tools/build_answers.py ms/usr/share/sounds/sf2/MuseScore_General_Full.sf2 violin/package/wav guitar/package GregSullivan.E-Pianos-master sideman/sounds
+  the saxophone: https://github.com/sfzinstruments/MTG.SoloSax (the same way)
+Run: python3 tools/build_answers.py ms/usr/share/sounds/sf2/MuseScore_General_Full.sf2 violin/package/wav guitar/package GregSullivan.E-Pianos-master MTG.SoloSax-master sideman/sounds
 Needs numpy, scipy and ffmpeg. The pedal steel is made from the electric guitar's strings; the app adds the bends, slides and shake.
 """
 import base64, json, os, struct, subprocess, sys
@@ -104,6 +105,16 @@ def bells(get):
         n = min(len(x), len(y)); x[:n] += 0.55*y[:n]; x = x*np.exp(-np.arange(len(x))/(SR*1.5))
         x = sosfilt(butter(1, 5500, 'lowpass', fs=SR, output='sos'), x); yield note, False, fades(x, 0.0015, 0.8)
 
+def sax(folder):
+    """A tenor, soft and strong, a little rounder at the top the way a ribbon microphone hears it"""
+    for k in (11, 14, 17, 20, 23, 26, 29, 32):
+        for layer in 'pf':
+            raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{folder}/MTG Solo Saxophones/Samples/ten_{layer}_{k:02d}.flac', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+            x = np.frombuffer(raw, '<f4').astype(float); x = sosfilt(butter(2, 90, 'highpass', fs=SR, output='sos'), x); x = x[start(x, 0.08):][:int(SR*3)]
+            e = level(x, 200); x = x*np.minimum(2.5, (np.median(e)/e)**0.7)  # hold every note as steady as the next
+            x += 0.3*sosfiltfilt(butter(1, [300, 900], 'bandpass', fs=SR, output='sos'), x); x = sosfilt(butter(1, 5200, 'lowpass', fs=SR, output='sos'), x)
+            yield 43 + k, layer == 'p', fades(x, 0.006, 0.4)
+
 def fiddle(folder):
     for name in 'G3 A3 C4 E4 G4 A4 C5 E5 G5 A5 C6'.split():
         sr, x = wavfile.read(f'{folder}/{name}.wav'); assert sr == SR
@@ -133,7 +144,7 @@ def steel(folder):
         note = NAMES.index(name[:-1].replace('s', '#')) + 12*int(name[-1]) + 12; yield note, False, fades(x[:int(SR*3.6)], 0.004, 0.8)
 
 if __name__ == '__main__':
-    get, folder, guitar, keys, out = soundfont(sys.argv[1]), *sys.argv[2:6]; os.makedirs(out, exist_ok=True)
+    get, folder, guitar, keys, horn, out = soundfont(sys.argv[1]), *sys.argv[2:7]; os.makedirs(out, exist_ok=True)
     pack(piano(get), 112, f'{out}/piano.json'); pack(fiddle(folder), 96, f'{out}/fiddle.json')
     pack(strings(get), 112, f'{out}/strings.json'); pack(steel(guitar), 96, f'{out}/steel.json')
-    pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json')
+    pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json'); pack(sax(horn), 72, f'{out}/sax.json')
