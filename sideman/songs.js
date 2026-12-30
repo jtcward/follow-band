@@ -3,7 +3,7 @@
 (()=>{
 const SCROLLER='cs2',LIB='sideman.songs',NOW='sideman.songId',SIZE='sideman.sheetsize';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
-let lib=get(LIB)||{songs:[],sets:[]},practice=null,cue=null,sheet=null,shownAt=null,touched=0,note='',noteTill=0,speed=1,full=0,put=0,setId='',find='',arming=null,roll=0,ramp=false,home=null;
+let ready=null,lib=get(LIB)||{songs:[],sets:[]},practice=null,cue=null,sheet=null,shownAt=null,touched=0,note='',noteTill=0,speed=1,full=0,put=0,setId='',find='',arming=null,roll=0,ramp=false,home=null;
 let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const say=t=>{note=t;noteTill=performance.now()+4500;tick();};
 let ids=Date.now();const newId=()=>++ids;
@@ -61,12 +61,24 @@ function build(s){
   s.parts=[...parts,...old.filter(o=>!o.src)];if(s.sig!==sig||!s.seq){s.seq=seq;s.sig=sig;}
   s.seq=s.seq.filter(q=>s.parts.some(p=>p.id===q.id));if(!s.seq.length)s.on=false;else if(!old.length)s.on=true;
 }
+// Recording a loop used to lock the band settings of that moment into the part, over anything changed later. Those become the song's.
+function unlockSounds(s){
+  for(const p of s.parts||[]){
+    if(p.mix&&!p.own){const m=p.mix;if(!+m.vDrums&&!+m.vBass){delete m.vDrums;delete m.vBass;}
+      if(p.style&&p.style===m.feel)p.own=true;else{if(!s.mix)s.mix={...setup(),...m};delete p.mix;}}
+    if(p.style){p.mix={...p.mix,feel:p.style};p.own=true;p.style='';}
+  }
+}
+const fresh=setup0();
+function setup0(){return {...snap(),when:$('when').value,key:$('key').value};}
 function openSong(s,to='words'){
-  if(playing)toggle();stopLoop();ramp=false;setSpeed(1);if(!song.mix)home=setup();practice=cue=null;song=s;
+  if(playing)toggle();const again=s===song&&!!s.parts;stopLoop();ramp=false;setSpeed(1);if(!song.mix&&!again)home=setup();practice=cue=null;song=s;
   if(!s.parts||!s.seq)build(s);save();store();
-  if(ctx)loadTakes();
+  if(ctx)ready=loadTakes();
   const st=s.mix||!s.genre?null:styleFor(s.genre);
-  if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{if(home)apply(home);if(st)$('feel').value=st;} // a song with nothing saved doesn't inherit the last song's setup
+  if(!again)$('vInt').value='0.5';unlockSounds(s);
+  if(again){} // the song that is already open keeps what the knobs say
+  else if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{apply(home||fresh);if(st)$('feel').value=st;} // a song with nothing saved doesn't inherit the last song's setup
   const bpm=s.bpm||s.tempo||read(s).bpm;if(bpm)setTempo(bpm);
   sheet=null;track.k=-1;training=false;unlock();if(to)show(to);
 }
@@ -429,6 +441,60 @@ $('tkGo').onclick=async()=>{
 $('tkTap').onclick=()=>tap();$('tkPer').onchange=e=>{song.per=+e.target.value;build(song);sheet=null;save();sheet=read(song);job.part=song.parts.find(p=>p.id===job.part.id)||job.part;drawTake();};
 // leaving in the middle throws the recording away; one that is being saved is kept
 function leaveTake(){if(recPart&&loop.state!=='off'&&playing)toggle();if(!recPart)show('song');}
+// ---- The band's sound for the whole song, and for each part where it should differ
+let snd=null; // {part, or null for the whole song}
+const VOLS=[['vInt','Intensity'],['vDrums','Drums'],['vBass','Bass'],['vLoop','Your loop'],['vLead','Answer'],['vPad','Strings']],num=(id,v)=>Math.round(v/+$(id).max*10);
+// what the knobs say now is the song's sound
+function keepSound(){if(playing)return;song.mix=setup();save();}
+const soundOf=part=>({...(song.mix||setup()),...(part&&part.mix||{})});
+const bpmOf=part=>part&&takes[part.id]?takes[part.id].bpm:part&&part.bpm||songTempo()||Math.round(bpmNow());
+function soundText(part){const m=soundOf(part),t=takes[part.id];return (part.mix&&Object.keys(part.mix).length?'Own sound: ':'The song\'s sound: ')+styleParts(m.feel)[0]+', '+Math.round(bpmOf(part))+' BPM'+(t?' | '+t.bars+'-bar loop':'');}
+function soundPage(part){if(playing)toggle();keepSound();snd={part};show('sound');$('pgSound').scrollTop=0;}
+function putSound(k,v){
+  const part=snd.part;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
+  save();soundNow();
+}
+// changes are heard at once while it plays
+function soundNow(){
+  const m=soundOf(snd.part);
+  if(playing){for(const x of run.plan){const p=partAt(x.at);if(p){x.mix=p.mix;x.bpm=p.bpm;}}if(base)for(const k of MIX)if(song.mix[k]!==undefined)base[k]=song.mix[k];if(base)base.pad=song.mix.pad;run.mine={};const now=run.plan[run.sec];apply(base);if(now)apply(now.mix);run.put=snap();if(now&&!now.take)beAt(bpmOf(partAt(now.at)));}
+  else if(!snd.part){apply(m);if(songTempo())beAt(songTempo());}
+  drawSound();
+}
+function putBpm(v){v=Math.min(200,Math.max(50,Math.round(v)));if(!songTempo())song.bpm=Math.round(bpmNow());if(snd.part)snd.part.bpm=v;else song.bpm=v;save();soundNow();}
+function drawSound(){
+  const box=$('pgSound'),part=snd.part,m=soundOf(part),own=k=>!!part&&!!part.mix&&part.mix[k]!==undefined,take=part&&takes[part.id],at=box.scrollTop;
+  const vol=(id,label,v,less,more,mine,low,high)=>{const a=el('button',{textContent:'\u2212',onclick:less}),b=el('button',{textContent:'+',onclick:more});a.setAttribute('aria-label',label+' '+(low||'down'));b.setAttribute('aria-label',label+' '+(high||'up'));return el('div',{className:'vol'+(mine?' own':''),id:'snd_'+id},el('span',{textContent:label}),a,el('b',{textContent:v}),b);};
+  const step=(id,by)=>()=>putSound(id,(Math.min(10,Math.max(0,num(id,m[id]===undefined?$(id).value:m[id])+by))*+$(id).max/10).toFixed(2));
+  const pick=(label,opts,v,fn)=>{const x=el('select',{onchange:e=>fn(e.target.value)},...opts.map(([a,b])=>new Option(b,a)));x.value=v;x.setAttribute('aria-label',label);return el('label',{className:'item'},label,x);};
+  const bpm=take?el('div',{className:'vol'},el('span',{},'BPM ',el('small',{textContent:'set by your loop'})),el('b',{textContent:Math.round(take.bpm)})):vol('bpm','BPM',Math.round(bpmOf(part)),()=>putBpm(bpmOf(part)-1),()=>putBpm(bpmOf(part)+1),!!part&&!!part.bpm,'slower','faster');
+  const on={checked:!!m.pad,type:'checkbox',onchange:e=>putSound('pad',e.target.checked)},mine=!!part&&(!!part.mix||(!!part.bpm&&!take));
+  box.replaceChildren(el('button',{id:'sndGo',className:'sel',textContent:playing?'Stop':part?'Hear '+(part.name||'this part'):'Hear the song',onclick:hearSound}),
+    el('p',{textContent:part?'A dot marks what is different from the rest of the song.':'Every part uses this, except where you give a part its own sound.'}),
+    bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(snd.ear)putBpm(snd.ear);}}))]),
+    pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
+    ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
+    pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),
+    ...(mine?[el('div',{className:'row2'},el('button',{textContent:'Same as the song',onclick:()=>{delete part.mix;if(!take)delete part.bpm;save();soundNow();}}),el('button',{textContent:'Use for every part',onclick:()=>{song.mix={...song.mix,...part.mix};for(const p of song.parts)delete p.mix;save();if(!playing)apply(song.mix);soundNow();}}))]:[]));
+  box.scrollTop=at;earTick();
+}
+function hearSound(){
+  if(playing){toggle();drawSound();return;}
+  (async()=>{if(!ctx||!stream){await $('on').onclick();if(!stream){$('sndGo').textContent='Could not open the microphone';return;}}await(ready||(ready=loadTakes()));if(!snd)return;
+    practice=null;cue=null;if(snd.part){const n=song.seq.findIndex(x=>x.id===snd.part.id);if(n<0||!barsOf(snd.part.chords).length){$('sndGo').textContent='This part is not in the song yet';return;}practice=n;}
+    toggle();practice=null;if(playing&&!run.plan[run.sec].take){beAt(bpmOf(partAt(run.plan[run.sec].at)));}drawSound();})();
+}
+let taps2=[];
+function tapSound(){const n=performance.now();if(taps2.length&&n-taps2[taps2.length-1]>2000)taps2=[];taps2.push(n);taps2=taps2.slice(-6);if(taps2.length>2)putBpm(60000*(taps2.length-1)/(n-taps2[0]));}
+// the tempo of what you are playing right now, to take over with one tap
+function earTick(){
+  if(page!=='sound'||!snd)return;const b=$('sndEar');if(playing!==snd.was){snd.was=playing;drawSound();return;}if(!b)return;
+  let est=null;if(ctx&&stream&&!playing){const late=delay(),p=P[soundOf(snd.part).feel];est=tempoFrom(onsets.slice(-120).map(o=>({t:o.t-late,level:o.level,rise:o.rise})),ctx.currentTime,bpmOf(snd.part),beatLen(),(p.swing||0)>0.5);}
+  if(est&&est.raw>=0.4){snd.ear=Math.round(est.bpm);snd.heard=performance.now();}else if(!(performance.now()-snd.heard<6000))snd.ear=0;
+  put1('sndEar',snd.ear?'You play '+snd.ear+': use it':playing?'Stop to read your BPM':'Play to read your BPM');b.disabled=!snd.ear;
+}
+setInterval(earTick,400);
+$('sSound').onclick=()=>soundPage(null);
 // ---- Adding a song or changing its words
 let editing=null;
 function paste(s){
@@ -455,10 +521,10 @@ function fields(){
     ...(song.text?[pick('Each chord lasts',[[0.5,'Half a bar'],[1,'1 bar'],[2,'2 bars']],song.per||1,v=>{if(playing)toggle();song.per=v;build(song);sheet=null;save();})]:[]),
     ...(song.id&&!song.live?[del]:song.live?[el('p',{textContent:'This song comes from your scroller, so delete it there.'})]:[]));
 }
-$('sBack').onclick=()=>page==='take'?leaveTake():page==='sets'?setPage(setView==='pick'?'detail':'list'):show(['teach','sounds'].includes(page)?'setup':page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sStop').onclick=()=>{if(playing)toggle();};
-const topBar=()=>{$('sBack').hidden=['home','set','setup'].includes(page)||(page==='sets'&&setView==='list');$('sTitle').textContent={home:'Playing',set:'Songs',sets:setView==='pick'?'Add songs':setView==='detail'?'Set list':'Set lists',setup:'Setup',teach:'Teach the bass',sounds:'Your own sounds',song:song.title||'My song',take:'Record '+(job&&job.part.name||'loop')}[page]||(editing?'Words and chords':'Add a song');};
+$('sBack').onclick=()=>page==='sound'?show('song'):page==='take'?leaveTake():page==='sets'?setPage(setView==='pick'?'detail':'list'):show(['teach','sounds'].includes(page)?'setup':page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sStop').onclick=()=>{if(playing)toggle();};
+const topBar=()=>{$('sBack').hidden=['home','set','setup'].includes(page)||(page==='sets'&&setView==='list');$('sTitle').textContent={home:'Playing',set:'Songs',sets:setView==='pick'?'Add songs':setView==='detail'?'Set list':'Set lists',setup:'Setup',teach:'Teach the bass',sounds:'Your own sounds',song:song.title||'My song',sound:snd&&snd.part?'Sound: '+(snd.part.name||'part'):'Band sound',take:'Record '+(job&&job.part.name||'loop')}[page]||(editing?'Words and chords':'Add a song');};
 $('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
-let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','sets','paste','home'].includes(page);};
+let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','sets','paste','home','sound'].includes(page);};
 // ---- Live: only the words, with the scroller's bars. The pedal comes up when you ask for it, to work on a song.
 let training=false,ran=false,calm=0,woke=false;
 const pedalBox=document.querySelector('.pedal').classList,isLive=()=>page==='words'&&!training,icon=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
@@ -466,6 +532,7 @@ const ICON={play:icon('<path d="M7 4l12 8-12 8z"/>'),stop:icon('<rect x="6" y="6
 function train(on){
   if(on===training)return;training=on;
   if(!on){if(practice!==null){practice=null;cue=null;run.rep=false;makeTrail();showPractice();}if(speed!==1||ramp){ramp=false;setSpeed(1);}} // live is the whole song at its own speed
+  if(!on){if(!playing)keepSound();else if(base&&songActive()){myChanges();song.mix={...base,...run.mine,when:$('when').value,key:$('key').value};save();}} // what you set beside the sheet stays with the song
   view();voiceCheck();tools();liveBar();refit();
 }
 function unlock(){if(pedalBox.contains('locked')){pedalBox.remove('locked');liveBar();}}
@@ -480,7 +547,7 @@ function nowSec(){if(!sheet||!sheet.sections.length)return '';const on=box1(),n=
 const seg=(t,on,fn)=>el('button',{className:'seg'+(on?' sel':''),textContent:t,onclick:fn});
 let bandOff=false;try{bandOff=localStorage.getItem('sideman.bandOff')==='1';}catch(e){}
 // a song has no band until a loop has been recorded for one of its parts
-const hasLoop=()=>song.parts.some(p=>takes[p.id]),quiet=()=>(bandOff&&isLive())||((sheetSide||!!recPart)&&!hasLoop());
+const hasLoop=()=>song.parts.some(p=>takes[p.id]||p.loop),quiet=()=>(bandOff&&isLive())||((sheetSide||!!recPart)&&page!=='sound'&&!hasLoop());
 const HELP={voice:'Listens to you sing and follows the words.',guitar:'Listens to your guitar and follows the chords.',band:'The sheet moves with the band.',scroll:'Moves at a steady speed. It does not listen.'},FOLLOW={voice:'Voice',guitar:'Chords',band:'Band',scroll:'Scroll'};
 function modePop(){
   tools();const pop=$('lvPop'),now=mode(),pick=v=>{$('wMode').value=v;$('wMode').onchange({target:$('wMode')});modePop();},mute=x=>{bandOff=x;try{localStorage.setItem('sideman.bandOff',x?'1':'0');}catch(e){}modePop();};
@@ -500,13 +567,15 @@ const step1=d=>{const l=listed(),s=l[l.indexOf(song)+d];if(s)openSong(s);};$('lv
 $('lvLock').onclick=()=>{pedalBox.toggle('locked');liveBar();};
 $('lvPlay').onclick=async()=>{
   if(!ctx||!stream){say('Turning on the sound');await $('on').onclick();if(!stream){say('Could not open the microphone. Allow it for this page and try again.');return;}}
+  if(!playing)keepSound(); // the song keeps the sound you play it with
+  if(!playing)await(ready||(ready=loadTakes())); // the loops have to be there before the song is laid out
   toggle();ran=playing;voiceCheck();liveBar();
 };
 document.addEventListener('pointerdown',e=>{if(!isLive())return;woke=pedalBox.contains('calm');wake();const p=$('lvPop');if(!p.hidden&&!p.contains(e.target)&&!$('lvMode').contains(e.target)&&!$('lvSec').contains(e.target))p.hidden=true;},true);
 // a tap where a hidden bar is only brings the bar back
 document.addEventListener('click',e=>{if(woke&&isLive()&&['lvTop','lvBar'].some(id=>{const r=$(id).getBoundingClientRect();return r.height&&e.clientY>=r.top&&e.clientY<=r.bottom;})){e.stopPropagation();e.preventDefault();}woke=false;},true);
-window.Songs={written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
-  hold:()=>speed!==1||!!ramp,tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
+window.Songs={keepSound,soundPage,soundText,written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
+  hold:()=>speed!==1||!!ramp||page==='sound',tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
   micOpen(){if(wantVoice&&stream)stream.getTracks().forEach(t=>t.stop());},
   fakeVoice(x){SR=x;}, // for tests
   // the TAP switch on stage
@@ -515,7 +584,7 @@ window.Songs={written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()===
   keep(){if(!song.id){song.id='fb'+newId();song.title='My song';}if(!lib.songs.includes(song))lib.songs.push(song);store();},
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
-  shown(to){arming=null;if(job&&to!=='take'){setTempo(job.was);job=null;sheet=null;}page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='sets'){sync();drawSets();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
+  shown(to){arming=null;if(snd&&to!=='sound'){if(playing)toggle();snd=null;if(songTempo())beAt(songTempo());}if(job&&to!=='take'){setTempo(job.was);job=null;sheet=null;}page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='sets'){sync();drawSets();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='sound')drawSound();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
   starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},
