@@ -76,10 +76,10 @@ def honky(get):
         for layer in ('MF', 'FF'):
             l, got = get(f'Piano {layer} {name}(L)'); r, _ = get(f'Piano {layer} {name}(R)'); assert got == note, (name, got)
             x = resample_poly(l[:min(len(l), len(r))] + r[:min(len(l), len(r))], 2, 1)[start(l)*2:][:int(SR*6.4)]  # doubled, so the shift stays clean
-            wide = 9 + 3*((k*5) % 4)/3; a, b, c = x, shift(x, wide), shift(x, -wide*0.8); n = min(map(len, (a, b, c)))
+            wide = 6 + 2*((k*5) % 4)/3; a, b, c = x, shift(x, wide), shift(x, -wide*0.8); n = min(map(len, (a, b, c)))
             x = resample_poly(a[:n]*0.8 + b[:n] + c[:n]*0.7, 1, 2)
-            x = sosfilt(butter(2, 130, 'highpass', fs=SR, output='sos'), x); x += 0.9*sosfiltfilt(butter(1, [1800, 6500], 'bandpass', fs=SR, output='sos'), x)
-            x += 0.5*sosfiltfilt(butter(1, 3500, 'highpass', fs=SR, output='sos'), x)*np.exp(-np.arange(len(x))/(SR*0.03))  # the tack
+            x = sosfilt(butter(2, 130, 'highpass', fs=SR, output='sos'), x); x += 1.1*sosfiltfilt(butter(1, [1800, 6500], 'bandpass', fs=SR, output='sos'), x)
+            x += 0.75*sosfiltfilt(butter(1, 3500, 'highpass', fs=SR, output='sos'), x)*np.exp(-np.arange(len(x))/(SR*0.03))  # the tack
             yield note, layer == 'MF', fades(x[:int(SR*2.6)], 0.001, 0.6)
 
 def wurli(folder):

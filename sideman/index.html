@@ -689,7 +689,7 @@ function voice(kind,t,m,len,v){
   o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len+0.4);
 }
 // ---- Recorded keyboards, fiddle and strings, and a pedal steel made from electric guitar strings (sounds/*.json, made by tools/build_answers.py)
-const players={},fetching={},KEYS=['piano','honky','wurli','bells'],GAIN={piano:0.125,honky:0.1,wurli:0.13,bells:0.155,steel:0.13,fiddle:0.1,strings:0.04};
+const players={},fetching={},KEYS=['piano','honky','wurli','bells'],GAIN={piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.13,fiddle:0.1,strings:0.04};
 async function loadPlayers(){
   const used=localStorage.getItem('sideman.songs')||''; // the newer keyboards are only fetched when a song uses them, or when you pick one
   for(const k of new Set([$('lead').value,'piano','steel','fiddle','strings',...KEYS.filter(k=>used.includes('"lead":"'+k+'"'))]))if(k)await loadPlayer(k);
@@ -733,7 +733,7 @@ function extras(t,i,len,six){
     padNow={c,m,g:m.map(n=>answerNote('strings',t,n,six*(len-i)+0.1,1,0,bus.pad))};
   }
   const kind=$('lead').value;if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.16:kind==='bells'?0.09:0,t,0.05);if(!kind){solo=null;return;}
-  const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*2),bars=loop.chart.length/len;
+  const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*(kind==='honky'?3:2)),bars=loop.chart.length/len;
   const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
   if(i===from&&mine&&is&&!lesson&&!($('when').value==='pause'&&ctx.currentTime-strum<six*5)){
     const chords=Array.from({length:len-from},(_,k)=>{const x=o?o.now[from+k]:c;return x.root===null?c:x;}),after=o&&o.next&&o.next.root!==null?o.next:null;
@@ -744,11 +744,15 @@ function extras(t,i,len,six){
   const x=solo.notes.find(n=>n.i===solo.k),me=solo;if(++solo.k>solo.notes[solo.notes.length-1].i)solo=null;
   if(!x||!is)return;
   let m=x.m,pair=x.pair,n=x.n;
-  if(!Answer.fits(m,c)&&(x.main||!Answer.scale(c,o?o.key:null).has(m%12)))m=Answer.snap(m,c); // the chord is not the one it was written for
-  if(pair&&(m!==x.m||!Answer.fits(pair,c)))pair=Answer.under(m,c);
+  if(!Answer.fits(m,c)&&!(x.blue&&Answer.same(x.c,c))&&(x.main||!Answer.scale(c,o?o.key:null).has(m%12)))m=Answer.snap(m,c); // the chord is not the one it was written for
+  if(pair&&(m!==x.m||x.main&&!Answer.fits(pair,c)))pair=Answer.under(m,c);
   if(x.main)for(let k=1;k<n;k++){const y=ahead(k);if(y&&y.root!==null&&!Answer.fits(m,y)){n=k;break;}} // let go when the chord moves on
   const at=t+0.006+gauss()*0.004,time=six*n*(x.main?0.96:1.02);
   const keys=KEYS.includes(kind),v2=x.v*(kind==='steel'?0.85:0.72);
+  if(x.gliss){ // a rush up the scale into the next note
+    const s=Answer.scale(c,o?o.key:null),run=[];for(let y=m;y<x.gliss;y++)if(s.has(y%12))run.push(y);
+    run.forEach((y,k)=>answerNote(kind,at+six*1.25*k/run.length,y,0.05,0.45+0.3*k/run.length));return;
+  }
   if(x.roll&&pair){ // the last chord, shaken: the two notes take turns, quickly, and die away
     const gap=six/Math.max(1,Math.round(six/0.075)),many=Math.max(2,Math.floor(time/gap));
     for(let k=0;k<many;k++)answerNote(kind,at+k*gap+gauss()*0.003,k%2?pair:m,gap*1.1,x.v*(k?0.86-0.3*k/many:1)*(k%2?0.85:1));
@@ -761,7 +765,8 @@ function extras(t,i,len,six){
     answerNote(kind,at,m,time,x.v,join?0:x.slide,bus.lead,join?me.was:0);me.was=m;me.till=x.i+n;
   }
   if(x.full&&pair){const low=Answer.under(pair,c);if(low)answerNote(kind,at+0.002,low,time,x.v*0.62);}
-  if(pair)answerNote(kind,at+(keys?0.004:0.012),pair,time,v2,0);
+  if(pair&&x.crush){answerNote(kind,at-0.008,pair-1,0.045,v2*0.75);answerNote(kind,at+0.04,pair,time-0.04,v2);}
+  else if(pair)answerNote(kind,at+(keys?0.004:0.012),pair,time,v2,0);
 }
 function cowbell(t,v){if(play('cowbell',t,v*2))return;for(const fr of [560,845]){const o=ctx.createOscillator();o.type='square';o.frequency.value=fr;env(o,t,v*0.4,0.12);}}
 // ---- Looper: keeps the last two minutes of guitar, then cuts out the bars you asked for
