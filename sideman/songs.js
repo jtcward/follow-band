@@ -299,7 +299,7 @@ function beAt(bpm){full=0;put=0;setTempo(bpm);if(speed!==1){full=bpm;setTempo(bp
 function tempoFor(sec){if(!song.parts.some(p=>p.bpm))return;const bpm=sec.bpm||songTempo();if(bpm)beAt(bpm);}
 function showTempos(){document.querySelectorAll('#wIn .sec').forEach(e=>{const b=e.querySelector('.tp');if(!b)return;const n=sheet.els.indexOf(e),p=partAt(seqOf(sheet.items[n].sec));b.textContent=p&&p.bpm?p.bpm+' BPM':'Tap tempo';});}
 let lock=null;async function awake(){try{if(!lock&&navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);}}catch(e){}}
-addEventListener('click',()=>{if(page==='words'||playing)awake();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){voiceCheck();if(page==='words')awake();if(page==='set'){sync();drawSet();}}});
+addEventListener('click',()=>{if(page==='words'||playing)awake();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){voiceCheck();if(page==='words')awake();if(page==='set'){sync();drawSet();}else if(page==='home'){sync();drawHome();}}});
 // ---- The list
 const inSet=()=>{const t=lib.sets.find(t=>t.id===setId);return t?t.ids.map(i=>lib.songs.find(s=>s.id===i)).filter(Boolean):null;};
 const listed=()=>inSet()||[...lib.songs].sort((a,b)=>a.title.localeCompare(b.title));
@@ -312,6 +312,15 @@ function drawSet(){
   const file=el('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:async e=>{const f=e.target.files[0];if(f)load(await f.text());}});
   const msg=el('p',{id:'setMsg',textContent:lib.songs.some(s=>s.live)?'Your scroller songs and set lists show up here by themselves. Nothing you do here changes the scroller.':'To bring in your scroller songs: in the scroller, open Settings and save a backup, then load that file here.'});msg.setAttribute('role','status');
   $('pgSet').replaceChildren(el('div',{className:'two'},el('button',{textContent:'Add a song',onclick:()=>paste(null)}),el('button',{textContent:'Load backup',onclick:()=>file.click()}),el('button',{textContent:'Back up',onclick:backup})),file,...(lib.sets.length?[pick]:[]),...(lib.songs.length>12?[seek]:[]),rows,msg);fill();
+}
+// ---- Home: the last song, and the set lists
+function drawHome(){
+  const pickSet=id=>{setId=id;find='';try{localStorage.setItem('sideman.setId',JSON.stringify(id));}catch(e){}show('set');},last=lib.songs.includes(song)?song:null,n=lib.songs.length;
+  const row=(name,count,id)=>el('button',{className:'item',onclick:()=>pickSet(id)},el('span',{textContent:name}),el('small',{textContent:count+(count===1?' song':' songs')}));
+  const arrow=el('i');arrow.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l12 8-12 8z"/></svg>';
+  $('hBody').replaceChildren(...(last?[el('h3',{textContent:'Last song'}),el('button',{className:'go',onclick:()=>openSong(song)},el('span',{},el('b',{textContent:last.title}),el('em',{textContent:last.artist||''})),arrow)]:[]),
+    ...(n?[el('h3',{textContent:lib.sets.length?'Set lists':'Songs'}),...lib.sets.map(t=>row(t.name,t.ids.length,t.id)),row('All songs',n,'')]
+      :[el('h3',{textContent:'Songs'}),el('p',{textContent:'No songs here yet. Bring them in from your scroller, or add one.'}),el('button',{className:'go',onclick:()=>show('set')},el('span',{},el('b',{textContent:'Add your songs'})),arrow)]));
 }
 function load(text){
   let d=null;try{d=JSON.parse(text);}catch(e){}
@@ -352,10 +361,10 @@ function fields(){
     ...(song.text?[pick('Each chord lasts',[[0.5,'Half a bar'],[1,'1 bar'],[2,'2 bars']],song.per||1,v=>{if(playing)toggle();song.per=v;build(song);sheet=null;save();})]:[]),
     ...(song.id&&!song.live?[del]:song.live?[el('p',{textContent:'This song comes from your scroller, so delete it there.'})]:[]));
 }
-$('sBack').onclick=()=>show(page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sPedal').onclick=()=>show('play');$('sStop').onclick=()=>{if(playing)toggle();};
-const topBar=()=>{$('sBack').hidden=page==='set';$('sTitle').textContent=page==='set'?'Songs':page==='song'?song.title||'My song':editing?'Words and chords':'Add a song';};
+$('sBack').onclick=()=>show(['teach','sounds'].includes(page)?'setup':page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sStop').onclick=()=>{if(playing)toggle();};
+const topBar=()=>{$('sBack').hidden=['home','set','setup'].includes(page);$('sTitle').textContent={home:'Playing',set:'Songs',setup:'Setup',teach:'Teach the bass',sounds:'Your own sounds',song:song.title||'My song'}[page]||(editing?'Words and chords':'Add a song');};
 $('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
-let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','paste'].includes(page);};
+let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','paste','home'].includes(page);};
 // ---- Live: only the words, with the scroller's bars. The pedal comes up when you ask for it, to work on a song.
 let training=false,ran=false,calm=0,woke=false;
 const pedalBox=document.querySelector('.pedal').classList,isLive=()=>page==='words'&&!training,icon=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
@@ -410,12 +419,12 @@ window.Songs={hush:()=>bandOff&&isLive(),waits:()=>bandOff&&isLive()&&mode()==='
   keep(){if(!song.id){song.id='fb'+newId();song.title='My song';}if(!lib.songs.includes(song))lib.songs.push(song);store();},
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
-  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
+  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
   starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},
   stopped(){side();track.was='';if(singer&&practice===null){singer.goTo(-1);voiceAt=-1;}if(!song.on)track.k=-1;tools();}};
 const mineBefore=!!localStorage.getItem('sideman.song'),nowId=get(NOW);sync();setId=get('sideman.setId')||'';
-const open0=lib.songs.find(s=>s.id===nowId);if(open0)openSong(open0,null);else if(mineBefore)Songs.keep();
+const open0=lib.songs.find(s=>s.id===nowId);if(open0)openSong(open0,null);else if(mineBefore)Songs.keep();show('home');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 })();
