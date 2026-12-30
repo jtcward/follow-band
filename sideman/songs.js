@@ -65,7 +65,7 @@ function openSong(s,to='words'){
   const st=s.mix||!s.genre?null:styleFor(s.genre);
   if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{if(home)apply(home);if(st)$('feel').value=st;} // a song with nothing saved doesn't inherit the last song's setup
   const bpm=s.bpm||s.tempo||read(s).bpm;if(bpm)setTempo(bpm);
-  sheet=null;track.k=-1;if(to)show(to);
+  sheet=null;track.k=-1;training=false;unlock();if(to)show(to);
 }
 // ---- The band's setup, kept with the song
 const setup=()=>({...snap(),when:$('when').value,key:$('key').value});
@@ -85,9 +85,20 @@ function pickSpeed(v){
 // the same size as in the scroller until it is changed here
 const wordSize=()=>get(SIZE)||Math.max(14,Math.min(34,get('cs_fs')||20));
 // ---- Drawing the sheet. Chords sit over their words, and long lines wrap without parting the two.
+const fits=()=>{const box=$('wIn');box.style.fontSize=wordSize()+'px';const m=el('span',{textContent:'0'.repeat(40)});m.style.cssText='position:absolute;visibility:hidden;white-space:pre';box.append(m);const w=m.getBoundingClientRect().width/40;m.remove();return Math.max(12,Math.floor((box.clientWidth-13)/(w||12)));};
 function drawWords(){
-  sheet=read(song);const box=$('wIn');sheet.els=[];shownAt=null;
-  box.style.fontSize=wordSize()+'px';
+  sheet=read(song);drawLines();
+  $('wBox').scrollTop=0;makeSinger();makeTrail();showPractice();showTempos();tools();
+}
+// the screen or the letters changed size: cut the lines again and stay at the same place
+function refit(){
+  if(page!=='words'||!sheet||!sheet.els||fits()===sheet.wide)return;
+  const at=shownAt,sung=voiceAt;drawLines();showPractice();showTempos();if(at){shownAt=at;const b=slotEl(at);if(b)b.classList.add('on');if(sung<0)sheet.els[at.line].classList.add('on');}
+  if(sung>=0)sheet.els[lyric[sung].item].classList.add('on');const on=box1();if(on)$('wBox').scrollTop=Math.max(0,on.offsetTop-$('wBox').clientHeight*0.28);
+}
+const box1=()=>document.querySelector('#wIn .ln.on');addEventListener('resize',()=>refit());
+function drawLines(){
+  const box=$('wIn'),wide=fits();sheet.wide=wide;sheet.els=[];shownAt=null;
   sheet.items.forEach((it,n)=>{
     let e;
     if(it.t==='gap')e=el('div',{className:'gap'});
@@ -97,17 +108,20 @@ function drawWords(){
       if(sheet.sections[it.sec].slots.length&&(q>=0||!song.text))e.append(el('button',{className:'pr',textContent:'Practice',onclick:()=>pickPractice(it.sec)}));}
     else{e=el('div',{className:'ln',onclick:ev=>startAt(n,ev.target.closest('.c'))});it.els=[];
       const cut=it.chords.length?it.words.padEnd(it.chords[it.chords.length-1].at+1):it.words;
-      // one box per word, cut again wherever a chord starts inside it
-      const words=[...cut.matchAll(/\s*\S+\s*|\s+/g)].map(m=>[m.index,m.index+m[0].length]);if(!it.chords.length)e.textContent=cut;
+      if(!it.chords.length)e.textContent=cut;
       else if(!it.words.trim())e.append(...it.chords.map(c=>{const b=el('b',{textContent:c.text+'  '});it.els.push(b);return el('span',{className:'c'},b);}));
-      else{let k=0;for(const [a,z] of words){const w=el('span',{className:'w'}),at=[a];while(k<it.chords.length&&it.chords[k].at<z){if(it.chords[k].at>a)at.push(it.chords[k].at);k++;}
-        at.forEach((x,i)=>{const c=it.chords.findIndex(c=>c.at===x),b=el('b',{textContent:c<0?'':it.chords[c].text});if(c>=0)it.els[c]=b;w.append(el('span',{className:'c'},b,cut.slice(x,at[i+1]||z)||' '));});e.append(w);}}
+      else for(let a=0,z;a<cut.length;a=z){ // a line too long for the screen is cut between words, and each piece keeps its own chords above it
+        z=cut.length;if(z-a>wide){z=cut.lastIndexOf(' ',a+wide-1)+1;if(z<=a)z=a+wide;}
+        const mine=it.chords.map((c,i)=>({c,i})).filter(({c})=>c.at>=a&&c.at<z),row=el('div',{className:'r'});
+        if(!mine.length)row.textContent=cut.slice(a,z);
+        else{if(mine[0].c.at>a)row.append(el('span',{className:'c'},el('b',{}),cut.slice(a,mine[0].c.at)));
+          mine.forEach(({c,i},k)=>{const b=it.els[i]=el('b',{textContent:c.text});row.append(el('span',{className:'c'},b,cut.slice(c.at,mine[k+1]?mine[k+1].c.at:z)||' '));});}
+        if(row.textContent.trim())e.append(row);}
     }
     sheet.els.push(e);
   });
-  const next=nextSong();box.replaceChildren(...sheet.els,...(next?[el('div',{className:'sec'},el('span',{textContent:'Next: '+next.title}),el('button',{textContent:'Open',onclick:()=>openSong(next)}))]:[]));
+  const next=nextSong();box.replaceChildren(el('div',{className:'head'},song.title||'My song',...(song.key||song.capo?[el('small',{textContent:[song.capo>0?'Capo '+song.capo:song.capo<0?'Tuned down':'',song.key?'Key '+song.key:''].filter(Boolean).join(', ')})]:[])),...sheet.els,...(next?[el('div',{className:'sec nx'},el('span',{textContent:'Next: '+next.title}),el('button',{textContent:'Open',onclick:()=>openSong(next)}))]:[]));
   if(!sheet.items.length||(sheet.items.length===1&&sheet.items[0].t==='gap'))box.append(el('p',{textContent:'No words or chords yet. Tap Edit to add some.'}));
-  $('wBox').scrollTop=0;makeSinger();makeTrail();showPractice();showTempos();tools();
 }
 function nextSong(){const l=listed(),i=l.indexOf(song);return i>=0?l[i+1]:null;}
 const slotEl=s=>{const it=sheet.items[s.line];return s.i>=0&&it.els?it.els[s.i]:null;};
@@ -193,16 +207,18 @@ function tools(){
   $('wTools').hidden=!open1;$('wBand').classList.toggle('sel',open1);$('wBand').setAttribute('aria-expanded',open1);
 }
 function tick(){
+  if(playing!==ran){ran=playing;if(!playing)unlock();if(page==='words'){voiceCheck();liveBar();}}
   if(page!=='words'||!sheet)return;
-  const live=songActive()&&playing,left=ctx?loop.target-ctx.currentTime:0,m=mode(),nx=()=>track.trail[(track.k+1)%track.trail.length];let a='',b='';
+  const live=songActive()&&playing,count=counting(),m=mode(),nx=()=>track.trail[(track.k+1)%track.trail.length];let a='',b='';
   if(performance.now()<noteTill)a=note;
-  else if(live&&left>0)a='Starts in '+left.toFixed(1);
+  else if(live&&count)a='Count in: '+count;
   else if(m==='voice'&&heardWords)a='Heard: '+heardWords;
   else if(live&&run.plan[run.sec])a='Next: '+($('nextChord').dataset.n||'');
   else if(m==='voice')a=listening?'Listening. Start singing.':'Starting to listen for your voice';
-  else if(playing&&!song.on)a={armed:'Get ready to record',rec:'Recording your loop',closing:'Finishing your loop'}[loop.state]||(m==='scroll'?'Scrolling':(track.k<0?'Listening for ':'Next: ')+nx().slots[0].name);
+  else if(playing&&!song.on)a={armed:'Get ready to record',rec:'Recording your loop',closing:'Loop ready'}[loop.state]||(m==='scroll'?'Scrolling':(track.k<0?'Listening for ':'Next: ')+nx().slots[0].name);
   else a=!ctx||!stream?'Press START to turn the pedal on':m==='band'?'Press START and the band plays this':m==='guitar'?'Press START, then play. The sheet follows your chords':'Press START to scroll';
   if(live&&run.plan[run.sec])b=run.plan[run.sec].name+' '+(run.bar%run.plan[run.sec].size+1)+'/'+run.plan[run.sec].size;
+  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:'Tap play and start singing',band:'Tap play and the band plays this',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
   put1('wSay',a);put1('wBar',b||Math.round(bpmNow())+' BPM');put1('wSave',isSaved()?'Saved':'Save band');
   const go=m==='scroll'&&playing;if(go!==!!roll){roll=go;rollAt=performance.now();if(roll)requestAnimationFrame(rolling);}
 }
@@ -222,7 +238,7 @@ $('wMode').onchange=e=>{
 };
 $('wBand').onclick=()=>{open1=!open1;tools();view();};
 $('wSpeed').onchange=e=>{const v=e.target.value;if(v[0]==='s'){song.scroll=+v[1];store();}else pickSpeed(v);};
-const size=d=>{const n=Math.max(13,Math.min(34,wordSize()+d));try{localStorage.setItem(SIZE,n);}catch(e){}$('wIn').style.fontSize=n+'px';};
+const size=d=>{const n=Math.max(13,Math.min(34,wordSize()+d));try{localStorage.setItem(SIZE,n);}catch(e){}refit();$('wIn').style.fontSize=n+'px';};
 $('wLess').onclick=()=>size(-1);$('wMore').onclick=()=>size(1);
 $('wSave').onclick=saveBand;$('wBack').onclick=()=>show('set');$('wEdit').onclick=()=>show('song');
 for(const t of ['touchstart','wheel'])$('wBox').addEventListener(t,()=>touched=performance.now(),{passive:true});$('wBox').addEventListener('touchmove',()=>touched=performance.now(),{passive:true});
@@ -262,7 +278,7 @@ function voiceStop(){
   if(ctx&&stream)setTimeout(()=>{if(!wantVoice)open($('dev').value).catch(()=>say('The guitar input did not come back. Reload the page.'));},300);
 }
 // listening runs only while the sheet is showing and set to follow a voice
-function voiceCheck(){const on=page==='words'&&wantsVoice()&&!document.hidden;if(on&&!wantVoice)voiceStart();else if(!on)voiceStop();}
+function voiceCheck(){const on=page==='words'&&wantsVoice()&&(training||playing)&&!document.hidden;if(on&&!wantVoice)voiceStart();else if(!on)voiceStop();}
 setInterval(()=>{if(listening&&playing&&performance.now()-quietSince>15000){quietSince=performance.now();say('Not hearing any words. Is your vocal mic in input 1 and turned up?');}},2000);
 // ---- Tempo: tap it on a part's heading, or with the TAP switch for the part that is playing or picked
 let taps1={q:-1,t:[]};
@@ -340,7 +356,51 @@ $('sBack').onclick=()=>show(page==='paste'&&!editing?'set':page==='paste'?'song'
 const topBar=()=>{$('sBack').hidden=page==='set';$('sTitle').textContent=page==='set'?'Songs':page==='song'?song.title||'My song':editing?'Words and chords':'Add a song';};
 $('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
 let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','paste'].includes(page);};
-window.Songs={say,mark,onSheet:()=>sheetSide,
+// ---- Live: only the words, with the scroller's bars. The pedal comes up when you ask for it, to work on a song.
+let training=false,ran=false,calm=0,woke=false;
+const pedalBox=document.querySelector('.pedal').classList,isLive=()=>page==='words'&&!training,icon=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const ICON={play:icon('<path d="M7 4l12 8-12 8z"/>'),stop:icon('<rect x="6" y="6" width="12" height="12" rx="2"/>'),lock:icon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),open:icon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/>')};
+function train(on){
+  if(on===training)return;training=on;
+  if(!on){if(practice!==null){practice=null;cue=null;run.rep=false;makeTrail();showPractice();}if(speed!==1||ramp){ramp=false;setSpeed(1);}} // live is the whole song at its own speed
+  view();voiceCheck();tools();liveBar();refit();
+}
+function unlock(){if(pedalBox.contains('locked')){pedalBox.remove('locked');liveBar();}}
+// while a song runs the bars fade out; any touch brings them back for a few seconds
+function wake(){clearTimeout(calm);pedalBox.remove('calm');if(isLive()&&playing)calm=setTimeout(()=>{if(!isLive()||!playing)return;if(!$('lvPop').hidden)return wake();pedalBox.add('calm');},4000);}
+function liveBar(){
+  const l=listed(),i=l.indexOf(song);$('lvPlay').innerHTML=playing?ICON.stop:ICON.play;$('lvPlay').setAttribute('aria-label',playing?'Stop':'Start');
+  $('lvMode').hidden=$('lvPrev').hidden=$('lvEdit').hidden=playing;$('lvLock').hidden=!playing;const shut=pedalBox.contains('locked');$('lvLock').innerHTML=shut?ICON.lock:ICON.open;$('lvLock').setAttribute('aria-label',shut?'Unlock the screen':'Lock the screen');
+  $('lvPrev').disabled=i<1;$('lvNext').disabled=i<0||i>=l.length-1;$('lvOn').classList.toggle('on',playing);$('lvTitle').textContent=song.title||'My song';if(playing)$('lvPop').hidden=true;wake();
+}
+function nowSec(){if(!sheet||!sheet.sections.length)return '';const on=box1(),n=on?sheet.els.indexOf(on):-1,it=n>=0&&sheet.items[n],s=it&&it.sec>=0?it.sec:0,q=sheet.items.find(x=>x.t==='sec'&&x.sec===s);return q?q.text:'';}
+const seg=(t,on,fn)=>el('button',{className:'seg'+(on?' sel':''),textContent:t,onclick:fn});
+let bandOff=false;try{bandOff=localStorage.getItem('sideman.bandOff')==='1';}catch(e){}
+const HELP={voice:'Listens to you sing and follows the words.',guitar:'Listens to your guitar and follows the chords.',band:'The sheet moves with the band.',scroll:'Moves at a steady speed. It does not listen.'},FOLLOW={voice:'Voice',guitar:'Chords',band:'Band',scroll:'Scroll'};
+function modePop(){
+  tools();const pop=$('lvPop'),now=mode(),pick=v=>{$('wMode').value=v;$('wMode').onchange({target:$('wMode')});modePop();},quiet=x=>{bandOff=x;try{localStorage.setItem('sideman.bandOff',x?'1':'0');}catch(e){}modePop();};
+  pop.dataset.is='mode';pop.replaceChildren(el('h3',{textContent:'Follow by'}),el('div',{},...[...$('wMode').options].map(o=>o.value).sort((a,b)=>'vgbs'.indexOf(a[0])-'vgbs'.indexOf(b[0])).map(v=>seg(FOLLOW[v],v===now,()=>pick(v)))),el('p',{textContent:HELP[now]}),
+    ...(now==='scroll'?[el('h3',{textContent:'Speed'}),el('div',{},...[1,2,3,4,5].map(n=>seg(String(n),(song.scroll||2)===n,()=>{song.scroll=n;store();modePop();})))]:[]),
+    el('h3',{textContent:'Drums and bass'}),el('div',{},seg('On',!bandOff,()=>quiet(false)),seg('Off, words only',bandOff,()=>quiet(true))),
+    el('h3',{textContent:'Word size'}),el('div',{},seg('A\u2212',false,()=>size(-1)),seg('A+',false,()=>size(1))));pop.hidden=false;
+}
+function jumpPop(){
+  const pop=$('lvPop'),secs=sheet?sheet.items.map((it,n)=>({it,n})).filter(x=>x.it.t==='sec'):[];pop.dataset.is='jump';
+  pop.replaceChildren(el('h3',{textContent:'Jump to a section'}),...secs.map(({it,n})=>seg(it.text,false,()=>{pop.hidden=true;const e=sheet.els[n];touched=0;const w=$('wBox');w.scrollTo({top:Math.max(0,e.offsetTop-64),behavior:'smooth'});if(sheet.sections[it.sec]&&sheet.sections[it.sec].slots.length)startAt(sheet.sections[it.sec].slots[0].line);else{const k=lyric.findIndex(l=>l.item>n);if(mode()==='voice'&&k>=0)startAt(lyric[k].item);}})));pop.hidden=false;
+}
+const togglePop=(is,fn)=>()=>{if(!$('lvPop').hidden&&$('lvPop').dataset.is===is)$('lvPop').hidden=true;else fn();};
+$('lvMode').onclick=togglePop('mode',modePop);$('lvSec').onclick=togglePop('jump',jumpPop);
+$('lvHome').onclick=()=>show('set');$('lvEdit').onclick=()=>show('song');$('lvPedal').onclick=()=>{open1=true;train(true);};$('wLive').onclick=()=>train(false);
+const step1=d=>{const l=listed(),s=l[l.indexOf(song)+d];if(s)openSong(s);};$('lvPrev').onclick=()=>step1(-1);$('lvNext').onclick=()=>step1(1);
+$('lvLock').onclick=()=>{pedalBox.toggle('locked');liveBar();};
+$('lvPlay').onclick=async()=>{
+  if(!ctx||!stream){say('Turning on the sound');await $('on').onclick();if(!stream){say('Could not open the microphone. Allow it for this page and try again.');return;}}
+  toggle();ran=playing;voiceCheck();liveBar();
+};
+document.addEventListener('pointerdown',e=>{if(!isLive())return;woke=pedalBox.contains('calm');wake();const p=$('lvPop');if(!p.hidden&&!p.contains(e.target)&&!$('lvMode').contains(e.target)&&!$('lvSec').contains(e.target))p.hidden=true;},true);
+// a tap where a hidden bar is only brings the bar back
+document.addEventListener('click',e=>{if(woke&&isLive()&&['lvTop','lvBar'].some(id=>{const r=$(id).getBoundingClientRect();return r.height&&e.clientY>=r.top&&e.clientY<=r.bottom;})){e.stopPropagation();e.preventDefault();}woke=false;},true);
+window.Songs={hush:()=>bandOff&&isLive(),waits:()=>bandOff&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
   hold:()=>speed!==1||!!ramp,tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
   micOpen(){if(wantVoice&&stream)stream.getTracks().forEach(t=>t.stop());},
   fakeVoice(x){SR=x;}, // for tests
@@ -350,7 +410,7 @@ window.Songs={say,mark,onSheet:()=>sheetSide,
   keep(){if(!song.id){song.id='fb'+newId();song.title='My song';}if(!lib.songs.includes(song))lib.songs.push(song);store();},
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
-  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();},
+  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
   starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},
