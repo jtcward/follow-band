@@ -88,7 +88,7 @@ function pickSpeed(v){
 // the same size as in the scroller until it is changed here
 const wordSize=()=>get(SIZE)||Math.max(14,Math.min(34,get('cs_fs')||20));
 // ---- Drawing the sheet. Chords sit over their words, and long lines wrap without parting the two.
-const fits=()=>{const box=$('wIn');box.style.fontSize=wordSize()+'px';const m=el('span',{textContent:'0'.repeat(40)});m.style.cssText='position:absolute;visibility:hidden;white-space:pre';box.append(m);const w=m.getBoundingClientRect().width/40;m.remove();return Math.max(12,Math.floor((box.clientWidth-13)/(w||12)));};
+const fits=(box=$('wIn'))=>{box.style.fontSize=wordSize()+'px';const m=el('span',{textContent:'0'.repeat(40)});m.style.cssText='position:absolute;visibility:hidden;white-space:pre';box.append(m);const w=m.getBoundingClientRect().width/40;m.remove();return Math.max(12,Math.floor((box.clientWidth-13)/(w||12)));};
 function drawWords(){
   sheet=read(song);drawLines();
   $('wBox').scrollTop=0;makeSinger();makeTrail();showPractice();showTempos();tools();
@@ -99,7 +99,21 @@ function refit(){
   const at=shownAt,sung=voiceAt;drawLines();showPractice();showTempos();if(at){shownAt=at;const b=slotEl(at);if(b)b.classList.add('on');if(sung<0)sheet.els[at.line].classList.add('on');}
   if(sung>=0)sheet.els[lyric[sung].item].classList.add('on');const on=box1();if(on)$('wBox').scrollTop=Math.max(0,on.offsetTop-$('wBox').clientHeight*0.28);
 }
-const box1=()=>document.querySelector('#wIn .ln.on');addEventListener('resize',()=>refit());
+const box1=()=>document.querySelector('#wIn .ln.on');addEventListener('resize',()=>{refit();if(page==='take'&&job)drawTake();});
+function lineEl(it,wide){
+  const e=el('div',{className:'ln'});it.els=[];
+  const cut=it.chords.length?it.words.padEnd(it.chords[it.chords.length-1].at+1):it.words;
+  if(!it.chords.length)e.textContent=cut;
+  else if(!it.words.trim())e.append(...it.chords.map(c=>{const b=el('b',{textContent:c.text+'  '});it.els.push(b);return el('span',{className:'c'},b);}));
+  else for(let a=0,z;a<cut.length;a=z){ // a line too long for the screen is cut between words, and each piece keeps its own chords above it
+    z=cut.length;if(z-a>wide){z=cut.lastIndexOf(' ',a+wide-1)+1;if(z<=a)z=a+wide;}
+    const mine=it.chords.map((c,i)=>({c,i})).filter(({c})=>c.at>=a&&c.at<z),row=el('div',{className:'r'});
+    if(!mine.length)row.textContent=cut.slice(a,z);
+    else{if(mine[0].c.at>a)row.append(el('span',{className:'c'},el('b',{}),cut.slice(a,mine[0].c.at)));
+      mine.forEach(({c,i},k)=>{const b=it.els[i]=el('b',{textContent:c.text});row.append(el('span',{className:'c'},b,cut.slice(c.at,mine[k+1]?mine[k+1].c.at:z)||' '));});}
+    if(row.textContent.trim())e.append(row);}
+  return e;
+}
 function drawLines(){
   const box=$('wIn'),wide=fits();sheet.wide=wide;sheet.els=[];shownAt=null;
   sheet.items.forEach((it,n)=>{
@@ -109,18 +123,7 @@ function drawLines(){
     else if(it.t==='sec'){const q=song.seq.findIndex(s=>s.sec===it.sec);e=el('div',{className:'sec'},el('span',{textContent:it.text}));
       if(sheet.sections[it.sec].slots.length&&(q>=0||!song.text)){const t=el('button',{className:'tp',onclick:()=>tapSection(it.sec)});t.setAttribute('aria-label','Tap this part\'s tempo');e.append(t);}
       if(sheet.sections[it.sec].slots.length&&(q>=0||!song.text))e.append(el('button',{className:'pr',textContent:'Practice',onclick:()=>pickPractice(it.sec)}));}
-    else{e=el('div',{className:'ln',onclick:ev=>startAt(n,ev.target.closest('.c'))});it.els=[];
-      const cut=it.chords.length?it.words.padEnd(it.chords[it.chords.length-1].at+1):it.words;
-      if(!it.chords.length)e.textContent=cut;
-      else if(!it.words.trim())e.append(...it.chords.map(c=>{const b=el('b',{textContent:c.text+'  '});it.els.push(b);return el('span',{className:'c'},b);}));
-      else for(let a=0,z;a<cut.length;a=z){ // a line too long for the screen is cut between words, and each piece keeps its own chords above it
-        z=cut.length;if(z-a>wide){z=cut.lastIndexOf(' ',a+wide-1)+1;if(z<=a)z=a+wide;}
-        const mine=it.chords.map((c,i)=>({c,i})).filter(({c})=>c.at>=a&&c.at<z),row=el('div',{className:'r'});
-        if(!mine.length)row.textContent=cut.slice(a,z);
-        else{if(mine[0].c.at>a)row.append(el('span',{className:'c'},el('b',{}),cut.slice(a,mine[0].c.at)));
-          mine.forEach(({c,i},k)=>{const b=it.els[i]=el('b',{textContent:c.text});row.append(el('span',{className:'c'},b,cut.slice(c.at,mine[k+1]?mine[k+1].c.at:z)||' '));});}
-        if(row.textContent.trim())e.append(row);}
-    }
+    else{e=lineEl(it,wide);e.onclick=ev=>startAt(n,ev.target.closest('.c'));}
     sheet.els.push(e);
   });
   const next=nextSong();box.replaceChildren(el('div',{className:'head'},song.title||'My song',...(song.key||song.capo?[el('small',{textContent:[song.capo>0?'Capo '+song.capo:song.capo<0?'Tuned down':'',song.key?'Key '+song.key:''].filter(Boolean).join(', ')})]:[])),...sheet.els,...(next?[el('div',{className:'sec nx'},el('span',{textContent:'Next: '+next.title}),el('button',{textContent:'Open',onclick:()=>openSong(next)}))]:[]));
@@ -221,7 +224,7 @@ function tick(){
   else if(playing&&!song.on)a={armed:'Get ready to record',rec:'Recording your loop',closing:'Loop ready'}[loop.state]||(m==='scroll'?'Scrolling':(track.k<0?'Listening for ':'Next: ')+nx().slots[0].name);
   else a=!ctx||!stream?'Press START to turn the pedal on':m==='band'?'Press START and the band plays this':m==='guitar'?'Press START, then play. The sheet follows your chords':'Press START to scroll';
   if(live&&run.plan[run.sec])b=run.plan[run.sec].name+' '+(run.bar%run.plan[run.sec].size+1)+'/'+run.plan[run.sec].size;
-  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:'Tap play and start singing',band:'Tap play and the band plays this',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
+  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:'Tap play and start singing',band:hasLoop()?'Tap play and the band plays this':'Tap play and the sheet moves in time',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
   put1('wSay',a);put1('wBar',b||Math.round(bpmNow())+' BPM');put1('wSave',isSaved()?'Saved':'Save band');
   const go=m==='scroll'&&playing;if(go!==!!roll){roll=go;rollAt=performance.now();if(roll)requestAnimationFrame(rolling);}
 }
@@ -388,6 +391,44 @@ function backup(){
   const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({app:'sideman',version:1,songs:lib.songs,sets:lib.sets})],{type:'application/json'})),download:'sideman-songs.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
   $('setMsg').textContent='Saved your songs and their band setups to a file. Recorded loops are not in it.';
 }
+// ---- Recording a loop for a part, with its words and chords on the screen
+let job=null; // {part, bars, at: which chord of the sheet each bar's chords are, was: the tempo before}
+const written=part=>{if(!part.src)return null;const w=chordWords(part.typed||!takes[part.id]?part.chords:part.made||part.chords);return w.length?w:null;};
+function takePage(part){
+  if(!sheet||sheet!==read(song))sheet=read(song);
+  job={part,was:bpmNow()};if(speed!==1||ramp){ramp=false;setSpeed(1);job.was=bpmNow();}if(part.bpm)setTempo(part.bpm);show('take');drawTake();$('tkBox').scrollTop=0;
+}
+function drawTake(){
+  const part=job.part,box=$('tkIn'),wide=fits(box),q=song.seq.findIndex(x=>x.id===part.id),sec=q<0?null:secOf(q),bars=(written(part)||chordWords(part.chords)).map(b=>barsOf(b)[0].map(c=>c.name));
+  job.bars=bars;job.els=[];const n=sec?sheet.sections.indexOf(sec):-1,items=sheet.items.filter(it=>n>=0&&it.sec===n&&it.t!=='sec').map(it=>({...it}));
+  const at=sec?ChordSheet.match(bars.flat(),sec.slots):[],lines=new Map(sheet.items.filter(it=>n>=0&&it.sec===n&&it.t!=='sec').map((it,k)=>[sheet.items.indexOf(it),items[k]]));let k=0;
+  const rows=items.map(it=>it.els1=it.t==='gap'?el('div',{className:'gap'}):it.t==='tab'?el('div',{className:'tab',textContent:it.text}):lineEl(it,wide));
+  if(items.some(it=>it.t==='line'))box.replaceChildren(el('div',{className:'sec'},el('span',{textContent:sec.title||part.name})),...rows);
+  else{const it={words:'',chords:bars.map((b,i)=>({text:b.join(','),at:i*4}))};rows.length=0;rows.push(lineEl(it,wide));box.replaceChildren(el('div',{className:'sec'},el('span',{textContent:part.name||'Part'})),...rows);job.cells=bars.flatMap((b,i)=>b.map(()=>({line:rows[0],node:it.els[i]})));}
+  if(!job.cells||items.some(it=>it.t==='line'))job.cells=bars.flat().map(()=>{const s=sec.slots[at[k++]],it=s&&lines.get(s.line);return it?{line:it.els1,node:it.els&&it.els[s.i]}:null;});
+  $('tkPer').hidden=!part.src||!!part.typed;$('tkPer').replaceChildren(...[[0.5,'Chord = half bar'],[1,'Chord = 1 bar'],[2,'Chord = 2 bars']].map(([v,t])=>new Option(t,v)));$('tkPer').value=song.per||1;job.on=undefined;takeTick();
+}
+function takeTick(){
+  if(page!=='take'||!job)return;const st=recPart?loop.state:'off',n=job.bars.length,count=st==='armed'?counting():0,known=!!written(job.part);let say,on=null,big='';
+  if(recPart&&st==='off')say='Saving the loop.';
+  else if(st==='armed'){big=count?String(count):'';say='Get ready. Play from the first chord.';}
+  else if(st==='rec'||st==='closing'){
+    const len=P[$('feel').value].n,x=Math.max(0,(ctx.currentTime-(ctx.outputLatency||0)-loop.t0)/loop.six),bar=Math.floor(x/len);big=String(known&&n?bar%n+1:bar+1);say=st==='closing'?'Finishing at the bar line.':known?(bar>=n-1?'Last bar':'Bar '+(bar+1)+' of '+n):'Bar '+(bar+1)+'. Tap Finish when you are done.';
+    if(n){const b=bar%n,row=job.bars[b];on=job.cells[job.bars.slice(0,b).reduce((k,y)=>k+y.length,0)+Math.min(row.length-1,Math.floor(x%len/len*row.length))];if(known&&bar>=n)on=null;}
+  }else say=known?'Counts you in, records '+n+(n===1?' bar':' bars')+', then stops by itself.':'Counts you in. Tap Finish when you are done.';
+  put1('tkCount',big);put1('tkSay',job.err||say);put1('tkTap','Tap tempo: '+Math.round(bpmNow()));$('tkSet').hidden=!!recPart;
+  const go=$('tkGo');put1('tkGo',!recPart?(takes[job.part.id]?'Record again':'Record'):st==='armed'?'Cancel':'Finish');go.disabled=!!recPart&&(st==='off'||st==='closing');
+  if(on!==job.on){const was=job.on;if(was){was.line.classList.remove('on');if(was.node)was.node.classList.remove('on');}job.on=on;
+    if(on){on.line.classList.add('on');if(on.node)on.node.classList.add('on');if(!was||was.line!==on.line){const w=$('tkBox');w.scrollTo({top:Math.max(0,on.line.offsetTop-w.clientHeight*0.28),behavior:'smooth'});}}}
+}
+setInterval(takeTick,40);
+$('tkGo').onclick=async()=>{
+  if(!job)return;if(!recPart){job.err='';await recordPart(job.part);if(!recPart)job.err='Could not open the microphone. Allow it for this page and try again.';takeTick();return;}
+  if(loop.state==='armed'||ctx.currentTime<loop.t0){toggle();takeTick();}else if(loop.state==='rec')pressLoop();
+};
+$('tkTap').onclick=()=>tap();$('tkPer').onchange=e=>{song.per=+e.target.value;build(song);sheet=null;save();sheet=read(song);job.part=song.parts.find(p=>p.id===job.part.id)||job.part;drawTake();};
+// leaving in the middle throws the recording away; one that is being saved is kept
+function leaveTake(){if(recPart&&loop.state!=='off'&&playing)toggle();if(!recPart)show('song');}
 // ---- Adding a song or changing its words
 let editing=null;
 function paste(s){
@@ -414,8 +455,8 @@ function fields(){
     ...(song.text?[pick('Each chord lasts',[[0.5,'Half a bar'],[1,'1 bar'],[2,'2 bars']],song.per||1,v=>{if(playing)toggle();song.per=v;build(song);sheet=null;save();})]:[]),
     ...(song.id&&!song.live?[del]:song.live?[el('p',{textContent:'This song comes from your scroller, so delete it there.'})]:[]));
 }
-$('sBack').onclick=()=>page==='sets'?setPage(setView==='pick'?'detail':'list'):show(['teach','sounds'].includes(page)?'setup':page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sStop').onclick=()=>{if(playing)toggle();};
-const topBar=()=>{$('sBack').hidden=['home','set','setup'].includes(page)||(page==='sets'&&setView==='list');$('sTitle').textContent={home:'Playing',set:'Songs',sets:setView==='pick'?'Add songs':setView==='detail'?'Set list':'Set lists',setup:'Setup',teach:'Teach the bass',sounds:'Your own sounds',song:song.title||'My song'}[page]||(editing?'Words and chords':'Add a song');};
+$('sBack').onclick=()=>page==='take'?leaveTake():page==='sets'?setPage(setView==='pick'?'detail':'list'):show(['teach','sounds'].includes(page)?'setup':page==='paste'&&!editing?'set':page==='paste'?'song':'words');$('sStop').onclick=()=>{if(playing)toggle();};
+const topBar=()=>{$('sBack').hidden=['home','set','setup'].includes(page)||(page==='sets'&&setView==='list');$('sTitle').textContent={home:'Playing',set:'Songs',sets:setView==='pick'?'Add songs':setView==='detail'?'Set list':'Set lists',setup:'Setup',teach:'Teach the bass',sounds:'Your own sounds',song:song.title||'My song',take:'Record '+(job&&job.part.name||'loop')}[page]||(editing?'Words and chords':'Add a song');};
 $('sText').onclick=()=>{if(!song.id)Songs.keep();paste(song);};
 let sheetSide=false;const side=()=>{if(!playing)sheetSide=['words','song','set','sets','paste','home'].includes(page);};
 // ---- Live: only the words, with the scroller's bars. The pedal comes up when you ask for it, to work on a song.
@@ -438,12 +479,14 @@ function liveBar(){
 function nowSec(){if(!sheet||!sheet.sections.length)return '';const on=box1(),n=on?sheet.els.indexOf(on):-1,it=n>=0&&sheet.items[n],s=it&&it.sec>=0?it.sec:0,q=sheet.items.find(x=>x.t==='sec'&&x.sec===s);return q?q.text:'';}
 const seg=(t,on,fn)=>el('button',{className:'seg'+(on?' sel':''),textContent:t,onclick:fn});
 let bandOff=false;try{bandOff=localStorage.getItem('sideman.bandOff')==='1';}catch(e){}
+// a song has no band until a loop has been recorded for one of its parts
+const hasLoop=()=>song.parts.some(p=>takes[p.id]),quiet=()=>(bandOff&&isLive())||((sheetSide||!!recPart)&&!hasLoop());
 const HELP={voice:'Listens to you sing and follows the words.',guitar:'Listens to your guitar and follows the chords.',band:'The sheet moves with the band.',scroll:'Moves at a steady speed. It does not listen.'},FOLLOW={voice:'Voice',guitar:'Chords',band:'Band',scroll:'Scroll'};
 function modePop(){
-  tools();const pop=$('lvPop'),now=mode(),pick=v=>{$('wMode').value=v;$('wMode').onchange({target:$('wMode')});modePop();},quiet=x=>{bandOff=x;try{localStorage.setItem('sideman.bandOff',x?'1':'0');}catch(e){}modePop();};
+  tools();const pop=$('lvPop'),now=mode(),pick=v=>{$('wMode').value=v;$('wMode').onchange({target:$('wMode')});modePop();},mute=x=>{bandOff=x;try{localStorage.setItem('sideman.bandOff',x?'1':'0');}catch(e){}modePop();};
   pop.dataset.is='mode';pop.replaceChildren(el('h3',{textContent:'Follow by'}),el('div',{},...[...$('wMode').options].map(o=>o.value).sort((a,b)=>'vgbs'.indexOf(a[0])-'vgbs'.indexOf(b[0])).map(v=>seg(FOLLOW[v],v===now,()=>pick(v)))),el('p',{textContent:HELP[now]}),
     ...(now==='scroll'?[el('h3',{textContent:'Speed'}),el('div',{},...[1,2,3,4,5].map(n=>seg(String(n),(song.scroll||2)===n,()=>{song.scroll=n;store();modePop();})))]:[]),
-    el('h3',{textContent:'Drums and bass'}),el('div',{},seg('On',!bandOff,()=>quiet(false)),seg('Off, words only',bandOff,()=>quiet(true))),
+    el('h3',{textContent:'Drums and bass'}),...(hasLoop()?[]:[el('p',{textContent:'No band yet: this song has no recorded loop. Tap the pencil, then Record loop on a part.'})]),el('div',{hidden:!hasLoop()},seg('On',!bandOff,()=>mute(false)),seg('Off, words only',bandOff,()=>mute(true))),
     el('h3',{textContent:'Word size'}),el('div',{},seg('A\u2212',false,()=>size(-1)),seg('A+',false,()=>size(1))));pop.hidden=false;
 }
 function jumpPop(){
@@ -462,7 +505,7 @@ $('lvPlay').onclick=async()=>{
 document.addEventListener('pointerdown',e=>{if(!isLive())return;woke=pedalBox.contains('calm');wake();const p=$('lvPop');if(!p.hidden&&!p.contains(e.target)&&!$('lvMode').contains(e.target)&&!$('lvSec').contains(e.target))p.hidden=true;},true);
 // a tap where a hidden bar is only brings the bar back
 document.addEventListener('click',e=>{if(woke&&isLive()&&['lvTop','lvBar'].some(id=>{const r=$(id).getBoundingClientRect();return r.height&&e.clientY>=r.top&&e.clientY<=r.bottom;})){e.stopPropagation();e.preventDefault();}woke=false;},true);
-window.Songs={hush:()=>bandOff&&isLive(),waits:()=>bandOff&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
+window.Songs={written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
   hold:()=>speed!==1||!!ramp,tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
   micOpen(){if(wantVoice&&stream)stream.getTracks().forEach(t=>t.stop());},
   fakeVoice(x){SR=x;}, // for tests
@@ -472,7 +515,7 @@ window.Songs={hush:()=>bandOff&&isLive(),waits:()=>bandOff&&isLive()&&mode()==='
   keep(){if(!song.id){song.id='fb'+newId();song.title='My song';}if(!lib.songs.includes(song))lib.songs.push(song);store();},
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
-  shown(to){arming=null;page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='sets'){sync();drawSets();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
+  shown(to){arming=null;if(job&&to!=='take'){setTempo(job.was);job=null;sheet=null;}page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='sets'){sync();drawSets();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
   starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},
