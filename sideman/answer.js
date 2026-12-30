@@ -20,9 +20,14 @@ function scale(c,key){
 const near=(m,ok)=>{for(let d=0;d<12;d++){if(ok(m-d))return m-d;if(ok(m+d))return m+d;}return m;};
 const snap=(m,c)=>near(m,x=>fits(x,c));
 
-// range, then the rhythms one beat can have (in 16ths): plain ones, and quicker ones for slower songs
+// range, then the rhythms one beat can have (in 16ths): plain ones, and quicker ones for slower songs.
+// pair: how often a note gets a second one under it. slip: how often a major third is crushed into from the note below.
+// end: how many beats the last note lasts. roll: how often it is shaken against its second note. full: the last note is a whole chord.
 const PLAYERS={
-  piano:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,1,2],[0,2,3]],six:[[0,2,4],[0,4],[0,2]],pair:0.35},
+  piano:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,1,2],[0,2,3]],six:[[0,2,4],[0,4],[0,2]],pair:0.35,slip:0.6,end:2},
+  honky:{low:60,high:86,mid:74,beat:[[0,2],[0,2],[0,1,2],[0,2,3]],quick:[[0,1,2,3],[0,1,2],[0,2,3]],six:[[0,2,4],[0,2,4],[0,2,3,4]],pair:0.65,slip:0.85,end:2,roll:0.5},
+  wurli:{low:57,high:76,mid:67,beat:[[0,3],[0],[0,2],[0,3]],quick:[[0,3],[0,1,3]],six:[[0,4],[0,2,4],[0]],pair:0.6,slip:0.3,end:2,full:true},
+  bells:{low:67,high:88,mid:77,beat:[[0],[0,2],[0]],quick:[[0,2],[0]],six:[[0],[0,4],[0,2,4]],pair:0.45,slip:0,end:3},
   steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
   fiddle:{low:62,high:83,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.6}};
 // o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
@@ -69,13 +74,15 @@ function phrase(o){
   if(!best)return {notes:[],rhythm:null};
   const {line,rhythm,main}=best,N=line.length;
   const notes=line.map((m,k)=>{
-    const i=rhythm[k],end=k===N-1,len=end?beat*(o.kind==='piano'?2:2.5):rhythm[k+1]-i,c=chordAt(i),x={i,n:len,m,main:main[k],v:Math.min(1,(end?0.8:i%beat===0?0.78:0.62)+(rnd()-0.5)*0.08),slide:0,pair:0};
+    const i=rhythm[k],end=k===N-1,len=end?beat*(P.end||2.5):rhythm[k+1]-i,c=chordAt(i),x={i,n:len,m,main:main[k],v:Math.min(1,(end?0.8:i%beat===0?0.78:0.62)+(rnd()-0.5)*0.08),slide:0,pair:0};
     if(main[k]&&len>=2){
       const up=(c.root!==null)&&mod(m-c.root,12),third=up===3||up===4;
       if(o.kind==='steel'&&(third||rnd()<(end?0.6:0.3)))x.slide=up===3?1:2;
       if(o.kind==='fiddle'&&(end||rnd()<0.35))x.slide=1;
-      if(o.kind==='piano'&&up===4&&rnd()<0.6)x.slide=2; // the slip note: the one below, crushed into the third
+      if(P.slip&&up===4&&rnd()<P.slip)x.slide=2; // the slip note: the one below, crushed into the third
       if(rnd()<(end?1:P.pair))x.pair=under(m,c);
+      if(end&&P.roll&&x.pair&&rnd()<P.roll)x.roll=true;
+      if(end&&P.full)x.full=true;
     }
     return x;});
   return {notes,rhythm};

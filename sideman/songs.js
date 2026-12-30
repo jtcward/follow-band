@@ -534,7 +534,7 @@ function soundText(part){const m=soundOf(part),t=takes[part.id];return (part.mix
 function soundPage(part){if(playing)toggle();keepSound();snd={part};show('sound');$('pgSound').scrollTop=0;}
 function putSound(k,v){
   const part=snd.part;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k]===undefined?'':song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
-  save();soundNow();
+  if(k==='lead'&&v&&bus.lead)loadPlayer(v);save();soundNow();
 }
 // changes are heard at once while it plays
 function soundNow(){

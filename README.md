@@ -15,6 +15,6 @@ Rhythm section that follows your guitar. Open `index.html` over https (or GitHub
 
 Drum samples: AVL Drumkits by Glen MacArthur, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Trimmed, levelled, and EQ added to the kick drums. `drums.json` is shared under the same licence.
 
-Piano and strings: MuseScore General soundfont (piano public domain, strings from VSCO 2 Community Edition, CC0). Fiddle: tonejs-instruments (violin), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and levelled. Pedal steel: made from the electric guitar in the same collection.
+Piano and strings: MuseScore General soundfont (piano public domain, strings from VSCO 2 Community Edition, CC0). The honky-tonk piano is made from that piano, and the soft bell keys from the soundfont's tine piano and marimba (MIT). Wurlitzer: EP200 recorded by [Greg Sullivan](http://www.sullivang.net/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), via [sfzinstruments](https://github.com/sfzinstruments/GregSullivan.E-Pianos), shortened, levelled and warmed up. Fiddle: tonejs-instruments (violin), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and levelled. Pedal steel: made from the electric guitar in the same collection.
 
 The pedal face uses `texture.png` and the fonts in `fonts/`: DSEG (digits) and Barlow Semi Condensed under the SIL Open Font License, Yellowtail under Apache 2.0. Each licence is next to its font.
