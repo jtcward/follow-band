@@ -196,5 +196,5 @@ function match(names,slots){
     for(let d=1;d<=4;d++)if(slots[j+d]&&slots[j+d].name===x){j+=d;return j;}
     return j=Math.max(j,0);});
 }
-return {parse,simple,barText,match,isChords:isChordLine};
+return {parse,cleanText,simple,barText,match,isChords:isChordLine};
 });
