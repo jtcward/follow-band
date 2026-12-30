@@ -268,7 +268,7 @@ function tick(){
   else if(playing&&!song.on)a={armed:'Get ready to record',rec:'Recording your loop',closing:'Loop ready'}[loop.state]||(m==='scroll'?'Scrolling':(track.k<0?'Listening for ':'Next: ')+nx().slots[0].name);
   else a=!ctx||!stream?'Press START to turn the pedal on':m==='band'?'Press START and the band plays this':m==='guitar'?'Press START, then play. The sheet follows your chords':'Press START to scroll';
   if(live&&run.plan[run.sec])b=run.plan[run.sec].name+' '+(run.bar%run.plan[run.sec].size+1)+'/'+run.plan[run.sec].size;
-  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:'Tap play and start singing',band:hasLoop()?'Tap play and the band plays this':'Tap play and the sheet moves in time',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
+  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:bandOn()?'Tap play. The band plays, and the words follow you':'Tap play and start singing',band:bandOn()?'Tap play and the band plays this':'Tap play and the sheet moves in time',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
   put1('wSay',a);put1('wBar',b||Math.round(bpmNow())+' BPM');put1('wSave',isSaved()?'Saved':'Save band');
   const go=m==='scroll'&&playing;if(go!==!!roll){roll=go;rollAt=performance.now();if(roll)requestAnimationFrame(rolling);}
 }
@@ -552,6 +552,7 @@ function drawSound(){
   box.replaceChildren(el('button',{id:'sndGo',className:'sel',textContent:playing?'Stop':part?'Hear '+(part.name||'this part'):'Hear the song',onclick:hearSound}),
     el('p',{textContent:part?'A dot marks what is different from the rest of the song.':'Every part uses this, except where you give a part its own sound.'}),
     bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
+    ...(canBand()?[el('label',{className:'item'},'Play the band when I perform',el('input',{type:'checkbox',id:'sndBand',checked:bandOn(),onchange:e=>setBand(e.target.checked)}))]:[]),
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
     ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
     pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),
@@ -639,6 +640,7 @@ function unlock(){if(pedalBox.contains('locked')){pedalBox.remove('locked');live
 // while a song runs the bars fade out; any touch brings them back for a few seconds
 function wake(){clearTimeout(calm);pedalBox.remove('calm');if(isLive()&&playing)calm=setTimeout(()=>{if(!isLive()||!playing)return;if(!$('lvPop').hidden)return wake();pedalBox.add('calm');},4000);}
 function liveBar(){
+  bandBar();
   const l=listed(),i=l.indexOf(song);$('lvPlay').innerHTML=playing?ICON.stop:ICON.play;$('lvPlay').setAttribute('aria-label',playing?'Stop':'Start');
   $('lvMode').hidden=$('lvPrev').hidden=$('lvEdit').hidden=playing;$('lvLock').hidden=!playing;const shut=pedalBox.contains('locked');$('lvLock').innerHTML=shut?ICON.lock:ICON.open;$('lvLock').setAttribute('aria-label',shut?'Unlock the screen':'Lock the screen');
   $('lvPrev').disabled=i<1;$('lvNext').disabled=i<0||i>=l.length-1;$('lvOn').classList.toggle('on',playing);$('lvTitle').textContent=song.title||'My song';$('lvCapo').textContent=capoText(song);$('lvPos').textContent=setNow()&&i>=0&&inSet().includes(song)?(i+1)+' / '+l.length:'';if(playing)$('lvPop').hidden=true;wake();
@@ -646,14 +648,21 @@ function liveBar(){
 function nowSec(){if(!sheet||!sheet.sections.length)return '';const on=box1(),n=on?sheet.els.indexOf(on):-1,it=n>=0&&sheet.items[n],s=it&&it.sec>=0?it.sec:0,q=sheet.items.find(x=>x.t==='sec'&&x.sec===s);return q?q.text:'';}
 const seg=(t,on,fn)=>el('button',{className:'seg'+(on?' sel':''),textContent:t,onclick:fn});
 let bandOff=false;try{bandOff=localStorage.getItem('sideman.bandOff')==='1';}catch(e){}
-// a song has no band until a loop has been recorded for one of its parts
-const hasLoop=()=>song.parts.some(p=>takes[p.id]||p.loop),quiet=()=>(bandOff&&isLive())||((sheetSide||!!recPart)&&page!=='sound'&&!hasLoop());
+// a song has no band until a loop has been recorded for one of its parts, unless you choose for the song yourself
+const hasLoop=()=>song.parts.some(p=>takes[p.id]||p.loop),bandOn=()=>song.band===undefined?hasLoop()&&!bandOff:!!song.band,canBand=()=>song.parts.some(p=>barsOf(p.chords||'').length);
+const quiet=()=>isLive()?!bandOn():!!recPart?!hasLoop():sheetSide&&page!=='sound'&&!hasLoop()&&!song.band;
+function setBand(on){song.band=on;if(on)song.on=true;save();store();setLevels1();bandBar();tools();}
+const setLevels1=()=>{if(ctx)setLevels();};
+function bandBar(){
+  const box=$('lvBand'),on=bandOn();box.hidden=playing||!canBand();if(box.hidden)return;
+  if(!box.firstChild)box.append(...[['Words only',false],['With band',true]].map(([t,v])=>seg(t,false,()=>setBand(v))));
+  [...box.children].forEach((b,i)=>{b.classList.toggle('sel',!!i===on);b.setAttribute('aria-pressed',!!i===on);});
+}
 const HELP={voice:'Listens to you sing and follows the words.',guitar:'Listens to your guitar and follows the chords.',band:'The sheet moves with the band.',scroll:'Moves at a steady speed. It does not listen.'},FOLLOW={voice:'Voice',guitar:'Chords',band:'Band',scroll:'Scroll'};
 function modePop(){
-  tools();const pop=$('lvPop'),now=mode(),pick=v=>{$('wMode').value=v;$('wMode').onchange({target:$('wMode')});modePop();},mute=x=>{bandOff=x;try{localStorage.setItem('sideman.bandOff',x?'1':'0');}catch(e){}modePop();};
+  tools();const pop=$('lvPop'),now=mode(),pick=v=>{$('wMode').value=v;$('wMode').onchange({target:$('wMode')});modePop();};
   pop.dataset.is='mode';pop.replaceChildren(el('h3',{textContent:'Follow by'}),el('div',{},...[...$('wMode').options].map(o=>o.value).sort((a,b)=>'vgbs'.indexOf(a[0])-'vgbs'.indexOf(b[0])).map(v=>seg(FOLLOW[v],v===now,()=>pick(v)))),el('p',{textContent:HELP[now]}),
     ...(now==='scroll'?[el('h3',{textContent:'Speed'}),el('div',{},...[1,2,3,4,5].map(n=>seg(String(n),(song.scroll||2)===n,()=>{song.scroll=n;store();modePop();})))]:[]),
-    el('h3',{textContent:'Drums and bass'}),...(hasLoop()?[]:[el('p',{textContent:'No band yet: this song has no recorded loop. Tap the pencil, then Parts, loops and band sound, and record a loop on a part.'})]),el('div',{hidden:!hasLoop()},seg('On',!bandOff,()=>mute(false)),seg('Off, words only',bandOff,()=>mute(true))),
     el('h3',{textContent:'Word size'}),el('div',{},seg('A\u2212',false,()=>size(-1)),seg('A+',false,()=>size(1))));pop.hidden=false;
 }
 function jumpPop(){
