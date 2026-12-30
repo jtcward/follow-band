@@ -23,8 +23,8 @@ const snap=(m,c)=>near(m,x=>fits(x,c));
 // range, then the rhythms one beat can have (in 16ths): plain ones, and quicker ones for slower songs
 const PLAYERS={
   piano:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,1,2],[0,2,3]],six:[[0,2,4],[0,4],[0,2]],pair:0.35},
-  steel:{low:59,high:81,mid:69,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
-  fiddle:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.3}};
+  steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
+  fiddle:{low:62,high:83,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.6}};
 // o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
 // beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
 // Gives {notes:[{i,n,m,v,main,slide,pair}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
@@ -33,6 +33,7 @@ function phrase(o){
   const chordAt=i=>i<n?o.chords[i]:o.next,quick=o.sec>0.1;
   let best=null,top=-1e9;const old=o.rhythm,fine=old&&(o.next?old[old.length-1]===n:old[old.length-1]<n);
   for(let go=0;go<90;go++){
+    if(go===60&&best&&fine)break;
     let rhythm=fine&&go<60?old:null;
     if(!rhythm){rhythm=[];for(let b=0;b<n;b+=beat){
       const cell=pick(beat===6?P.six:quick&&rnd()<0.35?P.quick:P.beat),rest=b===0&&n>beat&&rnd()<0.3;
@@ -71,7 +72,7 @@ function phrase(o){
     const i=rhythm[k],end=k===N-1,len=end?beat*(o.kind==='piano'?2:2.5):rhythm[k+1]-i,c=chordAt(i),x={i,n:len,m,main:main[k],v:Math.min(1,(end?0.8:i%beat===0?0.78:0.62)+(rnd()-0.5)*0.08),slide:0,pair:0};
     if(main[k]&&len>=2){
       const up=(c.root!==null)&&mod(m-c.root,12),third=up===3||up===4;
-      if(o.kind==='steel'&&(end||third||rnd()<0.4))x.slide=up===3?1:2;
+      if(o.kind==='steel'&&(third||rnd()<(end?0.6:0.3)))x.slide=up===3?1:2;
       if(o.kind==='fiddle'&&(end||rnd()<0.35))x.slide=1;
       if(o.kind==='piano'&&up===4&&rnd()<0.6)x.slide=2; // the slip note: the one below, crushed into the third
       if(rnd()<(end?1:P.pair))x.pair=under(m,c);

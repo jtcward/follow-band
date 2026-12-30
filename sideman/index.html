@@ -256,7 +256,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you turn the pedal on.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
-<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is modelled by this app. Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
+<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
 <label>Kick<input type="file" accept="audio/*,.wav" id="f_kick"></label>
 <label>Snare<input type="file" accept="audio/*,.wav" id="f_snare"></label>
 <label>Hi-hat / shaker<input type="file" accept="audio/*,.wav" id="f_hat"></label>
@@ -467,10 +467,11 @@ function mixer(){
   for(let c=0;c<2;c++){const d=hr.getChannelData(c);let low=0;for(let i=Math.floor(sr*0.022);i<hn;i++){const x=i/hn;low+=(0.6-0.5*x)*((Math.random()*2-1)-low);d[i]=low*Math.pow(1-x,3.2);}}
   hall.buffer=hr;const cut=ctx.createBiquadFilter();cut.type='highpass';cut.frequency.value=300;hall.connect(cut).connect(lim);
   for(const [k,v] of [['lead',0.3],['pad',0.25]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);}
+  const slap=ctx.createDelay(1),back=ctx.createGain(),toSlap=ctx.createGain();slap.delayTime.value=0.31;back.gain.value=0.22;toSlap.gain.value=0;echo=toSlap;bus.lead.connect(toSlap).connect(slap).connect(back).connect(slap);slap.connect(lim); // the steel's echo
   const bassSend=ctx.createGain();bassSend.gain.value=0.04;bus.bass.connect(bassSend).connect(room);
   loopIn=ctx.createGain();loopRoom=ctx.createGain();bus.loop.connect(loopRoom).connect(room);setTone();
 }
-let roomSend=null,loopIn=null,loopRoom=null;
+let echo=null,roomSend=null,loopIn=null,loopRoom=null;
 // ---- Loop tone: what the recorded guitar goes through on its way to the Loop volume. Filters are [type, Hz, dB or Q].
 // Natural leaves the guitar's own amp alone: only rumble comes out, with a lighter hand on the levels.
 const TONES={
@@ -666,7 +667,7 @@ function voice(kind,t,m,len,v){
   else{g.gain.setTargetAtTime(0,t+Math.max(attack,len*0.85),0.06);}
   o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len+0.4);
 }
-// ---- Recorded piano, fiddle and strings, and a modelled pedal steel (sounds/*.json, made by tools/build_answers.py)
+// ---- Recorded piano, fiddle and strings, and a pedal steel made from electric guitar strings (sounds/*.json, made by tools/build_answers.py)
 const players={},GAIN={piano:0.125,steel:0.13,fiddle:0.1,strings:0.04};
 async function loadPlayers(){
   const first=[$('lead').value,'piano','steel','fiddle','strings'].filter((k,i,l)=>k&&l.indexOf(k)===i);
@@ -677,17 +678,23 @@ async function loadPlayers(){
       return {m:x.m,soft:x.soft,rms:x.rms,buf,at:Math.max(0,at/buf.sampleRate-0.002)};}));
   }catch(e){} // the simple synth sound stands in
 }
-// one note on an answer instrument. slide bends up into it from that many half steps below. Returns its volume, to let go early.
-function answerNote(kind,t,m,len,v,slide=0,out=bus.lead){
+// One note on an answer instrument. slide bends up into it from that many half steps below. from is the note just before, when this one
+// is joined to it: the fiddle stays on the same bow, the steel moves its bar. Returns its volume, to let go early.
+function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0){
   t=Math.max(t,ctx.currentTime);if(samples[kind]){sample(kind,t,m,len,v,out);return null;}
   const all=players[kind];if(!all){voice(kind,t,m,len,v*(kind==='piano'?0.2:kind==='strings'?0.035:0.1));return null;}
   const list=all.some(x=>x.soft)?all.filter(x=>!!x.soft===v<0.75):all,x=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),n=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.pow(2,(m-x.m)/12);
-  n.buffer=x.buf;const r=n.playbackRate,low=Math.pow(2,-slide/12);r.setValueAtTime(rate*low,t);
-  if(slide){const wait=kind==='steel'?Math.min(0.09,len*0.2):0.015,go=kind==='steel'?Math.min(0.16,len*0.35):0.07;r.setValueAtTime(rate*low,t+wait);r.exponentialRampToValueAtTime(rate,t+wait+go);}
-  if(kind==='steel'&&len>0.55){const l=ctx.createOscillator(),d=ctx.createGain();l.frequency.value=5.2;d.gain.setValueAtTime(0,t+0.35);d.gain.linearRampToValueAtTime(14,t+0.8);l.connect(d).connect(n.detune||r);if(!n.detune)d.gain.value=0;l.start(t);l.stop(t+len+0.6);} // the bar starts to shake once the note has settled
-  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise={piano:0.002,steel:0.02,fiddle:0.012,strings:0.25}[kind],fall={piano:0.09,steel:0.11,fiddle:0.05,strings:0.22}[kind];
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+rise);g.gain.setTargetAtTime(0,t+Math.max(rise,len),fall);
-  n.connect(g).connect(out);n.onended=()=>g.disconnect();n.start(t,x.at);n.stop(t+len+fall*7);return g;
+  n.buffer=x.buf;const r=n.playbackRate,steel=kind==='steel',fiddle=kind==='fiddle',joined=from&&Math.abs(from-m)<=(steel?5:4);
+  const low=joined?rate*Math.pow(2,(from-m)/12):rate*Math.pow(2,-slide/12),wait=joined?0:steel?Math.min(0.13,len*0.25):0.03,go=joined?(steel?0.1:0.035):steel?Math.min(0.2,len*0.35):0.09;
+  r.setValueAtTime(low,t);if(low!==rate){r.setValueAtTime(low,t+wait);r.exponentialRampToValueAtTime(rate,t+wait+go);}
+  if(steel&&len>0.5){const l=ctx.createOscillator(),d=ctx.createGain(),on=t+Math.max(0.3,wait+go+0.05);l.frequency.value=5.6;d.gain.setValueAtTime(0,on);d.gain.linearRampToValueAtTime(rate*0.0085,on+0.35);l.connect(d).connect(r);l.start(on);l.stop(t+len+1.6);} // the bar shakes once the note has settled
+  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise={piano:0.002,steel:0.03,fiddle:joined?0.03:0.02,strings:0.25}[kind],fall={piano:0.09,steel:0.2,fiddle:0.045,strings:0.22}[kind],a=g.gain;
+  a.setValueAtTime(0,t);
+  if(steel){a.linearRampToValueAtTime(amp*(joined?0.8:0.5),t+rise);a.linearRampToValueAtTime(amp,t+Math.min(0.16,rise+len*0.4));} // the foot swells the volume just after the pick
+  else if(fiddle&&len>0.45){a.linearRampToValueAtTime(amp*0.85,t+rise);a.linearRampToValueAtTime(amp*1.1,t+len*0.45);a.linearRampToValueAtTime(amp*0.7,t+len);} // the bow leans in, then eases off
+  else a.linearRampToValueAtTime(amp,t+rise);
+  a.setTargetAtTime(0,t+Math.max(rise,len),fall);
+  n.connect(g).connect(out);n.onended=()=>g.disconnect();n.start(t,x.at+(fiddle?(joined?0.32:0.05):0));n.stop(t+len+fall*7);return g;
 }
 // The answer is written when its turn comes, from the chords it will be played over, and checked again note by note
 let solo=null,soloEnd=0,soloBeat=null,padNow=null;
@@ -699,16 +706,16 @@ function extras(t,i,len,six){
     const m=Answer.hold(c,padNow&&padNow.m);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,0.14);}
     padNow={c,m,g:m.map(n=>answerNote('strings',t,n,six*(len-i)+0.1,1,0,bus.pad))};
   }
-  const kind=$('lead').value;if(!kind){solo=null;return;}
+  const kind=$('lead').value;if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.16:0,t,0.05);if(!kind){solo=null;return;}
   const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*2),bars=loop.chart.length/len;
   const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
   if(i===from&&mine&&is&&!lesson&&!($('when').value==='pause'&&ctx.currentTime-strum<six*5)){
     const chords=Array.from({length:len-from},(_,k)=>{const x=o?o.now[from+k]:c;return x.root===null?c:x;}),after=o&&o.next&&o.next.root!==null?o.next:null;
     const got=Answer.phrase({kind,chords,next:after,key:o?o.key:past.length>3?BassLines.keyOf(past.slice(-16).flat()):null,beat,sec:six,last:soloEnd,rhythm:soloBeat});
-    if(got.notes.length){solo={notes:got.notes,k:0};soloEnd=got.notes[got.notes.length-1].m;soloBeat=soloBeat?null:got.rhythm;} // the same rhythm twice, then a new one
+    if(got.notes.length){solo={notes:got.notes,k:0,was:0,till:-1,bow:0};soloEnd=got.notes[got.notes.length-1].m;soloBeat=soloBeat?null:got.rhythm;} // the same rhythm twice, then a new one
   }
   if(!solo)return;
-  const x=solo.notes.find(n=>n.i===solo.k);if(++solo.k>solo.notes[solo.notes.length-1].i)solo=null;
+  const x=solo.notes.find(n=>n.i===solo.k),me=solo;if(++solo.k>solo.notes[solo.notes.length-1].i)solo=null;
   if(!x||!is)return;
   let m=x.m,pair=x.pair,n=x.n;
   if(!Answer.fits(m,c)&&(x.main||!Answer.scale(c,o?o.key:null).has(m%12)))m=Answer.snap(m,c); // the chord is not the one it was written for
@@ -716,8 +723,12 @@ function extras(t,i,len,six){
   if(x.main)for(let k=1;k<n;k++){const y=ahead(k);if(y&&y.root!==null&&!Answer.fits(m,y)){n=k;break;}} // let go when the chord moves on
   const at=t+0.006+gauss()*0.004,time=six*n*(x.main?0.96:1.02);
   if(kind==='piano'&&x.slide&&m===x.m){answerNote('piano',at-0.01,m-x.slide,0.05,x.v*0.7);answerNote('piano',at+0.05,m,time-0.05,x.v);}
-  else answerNote(kind,at,m,time,x.v,x.slide);
-  if(pair)answerNote(kind,at+(kind==='piano'?0.004:0.012),pair,time,x.v*0.72,kind==='steel'?0:x.slide&&kind==='fiddle'?1:0);
+  else{
+    // a fiddler takes two or three notes on one bow; a steel player slides the bar between nearby notes
+    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='steel'&&Math.abs(me.was-m)<=2&&!x.slide);me.bow=join?me.bow+1:0;
+    answerNote(kind,at,m,time,x.v,join?0:x.slide,bus.lead,join?me.was:0);me.was=m;me.till=x.i+n;
+  }
+  if(pair)answerNote(kind,at+(kind==='piano'?0.004:0.012),pair,time,x.v*(kind==='steel'?0.85:0.72),0);
 }
 function cowbell(t,v){if(play('cowbell',t,v*2))return;for(const fr of [560,845]){const o=ctx.createOscillator();o.type='square';o.frequency.value=fr;env(o,t,v*0.4,0.12);}}
 // ---- Looper: keeps the last two minutes of guitar, then cuts out the bars you asked for

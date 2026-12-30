@@ -15,6 +15,6 @@ Rhythm section that follows your guitar. Open `index.html` over https (or GitHub
 
 Drum samples: AVL Drumkits by Glen MacArthur, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Trimmed, levelled, and EQ added to the kick drums. `drums.json` is shared under the same licence.
 
-Piano and strings: MuseScore General soundfont (piano public domain, strings from VSCO 2 Community Edition, CC0). Fiddle: tonejs-instruments, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and levelled. The pedal steel is calculated, not recorded.
+Piano and strings: MuseScore General soundfont (piano public domain, strings from VSCO 2 Community Edition, CC0). Fiddle: tonejs-instruments (violin), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and levelled. Pedal steel: made from the electric guitar in the same collection.
 
 The pedal face uses `texture.png` and the fonts in `fonts/`: DSEG (digits) and Barlow Semi Condensed under the SIL Open Font License, Yellowtail under Apache 2.0. Each licence is next to its font.
