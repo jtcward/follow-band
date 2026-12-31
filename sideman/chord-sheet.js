@@ -3,8 +3,10 @@
 (function(root,make){if(typeof module==='object'&&module.exports)module.exports=make();else root.ChordSheet=make();})(this,function(){
 // ---- The line reader below is the one from Jonah's Sing-Along Scroller, so both apps see a sheet the same way.
 var CH=/^[A-G][#b]?(?:maj|Maj|min|mi|ma|m|M|dim|aug|°|ø|Δ|-(?=\d)|o(?=7))?(?:sus|add|alt|maj|Maj|dim|aug|M(?=\d)|(?:omit|no)(?=\d)|\+|[#b\-]?\d{1,2}(?!\d)|\([^()]*\))*(?:\/\d{1,2})?(?:\/[A-G][#b]?)?$/;
-var MK=/^(x\d+|\||-|N\.?C\.?|\/|%)$/i;
-var MK2=/^[(\[|]*(?:[x×]\d+|\d+[x×]|N\.?C\.?)[)\]|.,]*$|^[|\/%\-–—:.*,~×>→•·‖]+$/i;
+var MK=/^(x\d+|\||-|N[.\/]?C\.?|\/|%)$/i;
+var MK2=/^[(\[|]*(?:[x×]\d+|\d+[x×]|N[.\/]?C\.?)[)\]|.,]*$|^[|\/%\-–—:.*,~×>→•·‖]+$/i;
+/* no chord: a rest that takes up its place in the bars like any chord */
+var NC=/^[(\[|:*]*N[.\/]?C\.?[)\]|:*,.]*$/i;
 /* the chords written in one word: "G", "(G)", "|G|", "G*", "G-D-Em"; null if it is not chords */
 function chordsIn(t){
   if(CH.test(t))return [t];
@@ -58,13 +60,13 @@ var SECN='(?:intro|verse|chorus|pre-?chorus|bridge|outro|solo|interlude|instrume
 var LABEL=new RegExp('^(\\s*)(\\[[^\\[\\]]+\\]:?|'+SECN+'\\s*\\d*\\s*:)(\\s*)(\\S.*)$','i');
 var LABEL2=new RegExp('^(\\s*)('+SECN+'(?:\\s+\\d+)?)(\\s+)(\\S.*)$','i');
 var BR=/\[([^\[\]]+)\]/g;
-function brChord(x){return CH.test(x.trim())}
+function brChord(x){return CH.test(x.trim())||NC.test(x.trim())}
 function tabStops(l){if(l.indexOf('\t')<0)return l;var o='';for(var i=0;i<l.length;i++){if(l[i]==='\t'){do o+=' ';while(o.length%8)}else o+=l[i]}return o}
 function splitLabel(l){
   if(forced(l))return null;
   var m=LABEL.exec(l),loose=false;if(!m){m=LABEL2.exec(l);loose=true}
   if(!m||/\[/.test(m[4])||!isChordLine(m[4]))return null;
-  var n=lineChords(m[4]).length;if(n<(loose?2:1))return null;
+  var n=lineChords(m[4]).length+m[4].split(/\s+/).filter(function(x){return NC.test(x)}).length;if(n<(loose?2:1))return null;
   var nm=m[2].replace(/:$/,'').trim();if(/^\[/.test(nm)&&brChord(nm.slice(1,-1))&&nm.length>3)return null;
   return [isSec(nm)?nm:'['+nm+']',new Array(m[1].length+m[2].length+m[3].length+1).join(' ')+m[4]];
 }
@@ -86,7 +88,7 @@ function inlineChords(l){
 }
 function songLines(text){
   var t=cleanText(text).replace(/\[\/?(ch|tab)\]/gi,'').replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g,'').replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g,' ')
-    .replace(/♯/g,'#').replace(/♭/g,'b').replace(/[\u2028\u2029]/g,'\n');
+    .replace(/♯/g,'#').replace(/♭/g,'b').replace(/[\u2028\u2029]/g,'\n').replace(/(^|\s)N\. C\.(?=\s|$)/gim,'$1N.C. ');
   if(t.normalize)t=t.normalize('NFC');
   var ls=t.split('\n').map(tabStops),i;
   /* copied with an empty line after every line: close the gaps so chords sit on their lyric again */
@@ -99,11 +101,11 @@ function songLines(text){
   /* [A] alone can be a section name, so brackets count as chords only when the sheet clearly uses them that way */
   var br=ls.some(function(l){
     if(splitLabel(l))return false;
-    var c=(l.match(BR)||[]).filter(function(x){return brChord(x.slice(1,-1))});
+    var c=(l.match(BR)||[]).filter(function(x){return CH.test(x.slice(1,-1).trim())});
     return c.length&&(c.length>1||c[0].length>3||l.trim()!==c[0]);
   });
   var out=[];
-  ls.forEach(function(l){var p=splitLabel(l);if(p)out.push(p[0],p[1]);else out=out.concat(br&&!forced(l)?inlineChords(l):[l])});
+  ls.forEach(function(l){var p=splitLabel(l);if(p)out.push(p[0],p[1]);else out=out.concat((br||(l.match(BR)||[]).some(function(x){return NC.test(x)}))&&!forced(l)?inlineChords(l):[l])});
   return out;
 }
 
@@ -131,6 +133,7 @@ function readChords(line){
   const piped=/\|.*\S.*\||\S\s*\|\s*\S/.test(line),chords=[],bars=[];let last=null;
   const plain=line.replace(/\([^()]*\)/g,a=>noNotes(' '+a).trim()?a:' '.repeat(a.length)),times=timesOf(plain);
   const read=(text,from)=>{const bar=[];for(const m of text.matchAll(/\S+/g)){let at=from+m.index;
+    if(NC.test(m[0])){const s={at:at+Math.max(0,m[0].search(/n/i)),text:'N.C.',name:'N.C.'};chords.push(s);bar.push(s);continue;}
     for(const c of chordsIn(m[0])||chordsIn(up1(m[0]))||[]){const lead=Math.max(0,m[0].toUpperCase().indexOf(c.toUpperCase(),at-from-m.index)),s={at:from+m.index+lead,text:c,name:simple(c)};at=s.at+c.length;chords.push(s);bar.push(s);}}return bar;};
   if(piped){let at=0;for(const cell of plain.split('|')){
     const bar=read(cell,at);if(bar.length){bars.push(bar);last=bar;}
@@ -149,7 +152,7 @@ function parse(text){
     if(!l.trim()){items.push({t:'gap'});above=null;
       // with no headings, a gap starts a new part once this one has a few chords in it
       if(!headed&&sec&&sec.rows.reduce((k,r)=>k+r.bars.length,0)>=4)sec=null;continue;}
-    const kind=/^\s*(tuning|key|capo|chords?|tempo|bpm|standard)\b/i.test(l)?'lyric':classify(l);
+    const kind=/^\s*(tuning|key|capo|chords?|tempo|bpm|standard)\b/i.test(l)?'lyric':l.trim()&&l.trim().split(/\s+/).every(x=>NC.test(x))?'chord':classify(l);
     if(kind==='tab'){items.push({t:'tab',text:l});above=null;continue;}
     if(kind==='chord'){
       const line=unf(l),r=readChords(line);
@@ -196,5 +199,7 @@ function match(names,slots){
     for(let d=1;d<=4;d++)if(slots[j+d]&&slots[j+d].name===x){j+=d;return j;}
     return j=Math.max(j,0);});
 }
-return {parse,cleanText,simple,barText,match,isChords:isChordLine};
+// the bars as they were read before N.C. counted, to find the settings saved with them
+const without=sec=>({rows:sec.rows.map(r=>({...r,bars:r.bars.map(b=>b.filter(c=>c.name!=='N.C.')).filter(b=>b.length)}))});
+return {parse,cleanText,simple,barText,match,without,isChords:isChordLine};
 });

@@ -20,3 +20,9 @@ A.deepEqual(S.match(['G','G','D','D'],sl('G D')),[0,0,1,1]);A.deepEqual(S.match(
 A.deepEqual(S.match(['G','D','C','C','C'],sl('G D C')),[0,1,2,2,2]);A.deepEqual(S.match(['G'],[]),[-1]);A.deepEqual(S.match(['Am','G','D'],sl('G D')),[0,0,1]);
 p=S.parse('[Solo]\n|CMaj7 - - - | - - - - |E7sus4 - E7 - |\n');A.equal(S.barText(p.sections[0]),'Cmaj7 Cmaj7 E7,E7');
 console.log('chord sheet ok');
+// N.C. is a rest: it takes up its bar like any chord
+const bt=(t,per)=>S.barText(S.parse(t).sections[0],per);
+A.equal(bt('[Verse]\nG  N.C.  C\n'),'G N.C. C');A.equal(bt('[Verse]\n| G N.C. | C |\n'),'G,N.C. C');A.equal(bt('[Verse]\nG  NC\nla\n(N.C.)\nla la\nN/C\nla\nN. C.   D\nla'),'G N.C. N.C. N.C. N.C. D');
+A.equal(bt('[Verse]\nG N.C.\n',2),'G G N.C. N.C.');A.equal(bt('[Verse]\nN.C. x2\nG\n'),'N.C. N.C. G');A.equal(bt('Intro: N.C.\n'),'N.C.');A.equal(bt('[Verse]\nG\n[N.C.]Hello there\n'),'G N.C.');A.equal(bt('[G]Amazing [N.C.]grace\n'),'G N.C.');
+p=S.parse('[Verse]\n[A]\nla\n\n[Chorus]\nD\n[N.C.]Hello\n');A.deepEqual(p.sections.map(s=>s.title+':'+S.barText(s)),['Verse:','Chorus:D N.C.'],'a lone [A] stays a name, not a chord');A.equal(S.barText(S.without(S.parse('[V]\n| G N.C. | N.C. | C |\n').sections[0])),'G C');
+console.log('no chord ok');

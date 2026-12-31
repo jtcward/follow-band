@@ -441,7 +441,7 @@ const OLD={k:'kick',s:'snare',r:'rim',h:'hat',o:'hat',q:'hat',v:'rim',w:'cowbell
 const last={},pans={};let ringing=null;
 const gauss=()=>{let x=0;for(let i=0;i<6;i++)x+=Math.random();return (x-3)/0.71;};
 // v is 0 to 1. Picks a recording made at about that strength, never the same one twice running.
-const sitOut=()=>run.rest&&songActive();
+const sitOut=()=>(run.rest||run.nc)&&songActive(); // nc: the sheet says no chord, so the band rests and the bar goes by
 function strike(k,t,v){
   if(sitOut())return;
   if(t<ctx.currentTime-0.04)return; // the phone was busy: skip a late hit instead of piling them up
@@ -892,7 +892,7 @@ function extras(t,i,len,six){
   let m=x.m,pair=x.pair,n=x.n;
   if(!Answer.fits(m,c)&&!(x.blue&&Answer.same(x.c,c))&&(x.main||!Answer.scale(c,o?o.key:null).has(m%12)))m=Answer.snap(m,c); // the chord is not the one it was written for
   if(pair&&(m!==x.m||x.main&&!Answer.fits(pair,c)))pair=Answer.under(m,c);
-  if(x.main)for(let k=1;k<n;k++){const y=ahead(k);if(y&&y.root!==null&&!Answer.fits(m,y)){n=k;break;}} // let go when the chord moves on
+  if(x.main)for(let k=1;k<n;k++){const y=ahead(k);if(y&&(y.type==='N.C.'||y.root!==null&&!Answer.fits(m,y))){n=k;break;}} // let go when the chord moves on
   const at=t+(kind==='sax'?0.016+Math.abs(gauss())*0.012:0.006+gauss()*0.004),time=six*n*(x.main?0.96:1.02);
   const keys=KEYS.includes(kind),v2=x.v*(kind==='steel'||kind==='trumpet'?0.85:0.72);
   if(x.gliss){ // a rush up the scale into the next note
@@ -1351,7 +1351,9 @@ function keepTake(part,end){
   });
 }
 const run={sec:0,bar:0,rep:false,skip:false,cur:null,plan:[]};
+const NOCHORD={root:null,type:'N.C.',name:'N.C.'};
 function parseChord(s){
+  if(/^n[.\/]?c\.?$/i.test(s))return NOCHORD;
   const m=s.match(/^([A-Ga-g])([#b]?)(maj7|m7|min|m|7)?(\/[A-G][#b]?)?$/);if(!m)return null;
   const pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?11:0))%12;
   return {root:40+(pc+8)%12,type:m[3]==='min'?'m':m[3]||'',name:m[1].toUpperCase()+m[2]+(m[3]==='min'?'m':m[3]||'')};
@@ -1397,7 +1399,7 @@ function songBar(t){
   run.cur=sec.bars[run.bar];
   run.six=sec.take?sec.take.six||15/sec.take.bpm:0;
   run.short=sec.take&&sec.take.steps&&run.bar%sec.take.bars===sec.take.bars-1?sec.take.steps%sec.take.len:0; // the last bar of a loop can be cut short
-  if(run.bar===sec.bars.length-1&&!run.rep&&run.plan[run.sec+1]&&!run.rest&&!resting(run.plan[run.sec+1],0))filling=true; // fill into the next part
+  if(run.bar===sec.bars.length-1&&!run.rep&&run.plan[run.sec+1]&&!run.rest&&!resting(run.plan[run.sec+1],0)&&run.plan[run.sec+1].bars[0][0].root!==null)filling=true; // fill into the next part
   showSong();return true;
 }
 function showSong(step16=0,len=16){
@@ -1485,11 +1487,11 @@ function clickIn(at,lead){
 // pace (how many 16ths the band counts for each recorded one)}.
 // Trimming only moves from and to, so the cut bars can always be dragged back.
 let ed=null;
-const chordName=c=>c&&c.root!==null?NAMES[c.root%12]+c.type:'?';
+const chordName=c=>c&&c.root!==null?NAMES[c.root%12]+c.type:c&&c.type||'?';
 const sameChord=(a,b)=>chordName(a)===chordName(b);
 function runsOf(chart){const out=[];chart.forEach((c,i)=>{const r=out[out.length-1];if(r&&sameChord(r.c,c))r.b=i+1;else out.push({c,a:i,b:i+1});});return out;}
 // before the first chord is heard there is nothing to play, so use the first one that was
-function fillStart(chart){const first=chart.find(c=>c.root!==null);let was=first;return first?chart.map(c=>was=c.root===null?was:c):chart;}
+function fillStart(chart){const first=chart.find(c=>c.root!==null);let was=first;return first?chart.map(c=>c.type==='N.C.'?c:was=c.root===null?was:c):chart;}
 // a chord held for less than a beat is nearly always a misread: give its time to the chord before it
 function tidy(chart){
   const c=fillStart(chart),even=c.map((x,i)=>c[Math.min(c.length-1,i|1)]),runs=[];
@@ -1538,7 +1540,7 @@ function barText(bar){
 }
 async function saveTake(){
   const {clip:c,part,trimmed}=ed,old=takes[part.id],{steps,six,chart:heard,grooves}=played(c),bars=Math.ceil(steps/c.len),chart=fillStart(heard),words=[];
-  if(chart[0].root!==null)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>moved(chart[Math.min(a+i,steps-1)],-capo()))));
+  if(chart[0].root!==null||chart[0].type)for(let a=0;a<steps;a+=c.len)words.push(barText(Array.from({length:c.len},(_,i)=>moved(chart[Math.min(a+i,steps-1)],-capo()))));
   if(!trimmed)words.push(...chordWords(part.chords).slice(old.bars)); // chords typed past the end of the loop stay
   const rec={...clipPart(c),rate:c.rate,bpm:Math.round(150/six)/10,six,grooves,bars,steps,len:c.len,heard:old.heard,feel:old.feel,play:old.play};
   if(c.from>0||c.to<c.chart.length)rec.full={data:c.data,pre:c.pre,post:c.post,six:c.six,chart:fillStart(c.chart),grooves:c.grooves,from:c.from,to:c.to,pace:c.pace};
@@ -1774,10 +1776,10 @@ function writeBar(i,len,six,p){
   // a chord that is not the one expected: finish the bar on it, with nothing assumed about what follows
   if(i>0){if(!o.known)o.now=Array(len).fill(chordNow());o.next=o.known?o.next:null;}
   if(lesson){const l=lesson.pair[lesson.side],b=lesson.at%lesson.chords.length;bassBar={chords:o.now,notes:l.bars[b],from:0};return;}
-  const end=filling?2:nudge||(songActive()?run.bar:barNo)%4===3?1:0,wide=k=>k&&k.root!==null?k:null;
-  const plan=BassLines.plan({style:$('feel').value,rows:p.b,beat:beatLen(),chords:o.now.map(c=>c.root===null?o.now[i]:c),next:wide(o.next),key:o.key,hits:timeOf(p)?null:groove,end,from,taste,...bassMem});
+  const full=o.now.map(c=>c.root===null?o.now[i]:c),rest=o.now.findIndex((c,k)=>k>i&&c.type==='N.C.'),end=filling?2:nudge||(songActive()?run.bar:barNo)%4===3?1:0,wide=k=>k&&k.root!==null?k:null;
+  const plan=BassLines.plan({style:$('feel').value,rows:p.b,beat:beatLen(),chords:full,next:wide(o.next),key:o.key,hits:timeOf(p)?null:groove,end,from,taste,...bassMem});
   if(i===0||plan.land)bassMem={land:plan.land,prev:plan.prev,was:plan.was};else bassMem={...bassMem,land:null,prev:plan.prev};
-  bassBar={chords:o.now,notes:shapeBass(timeBass(plan.notes,o.now,len,timeOf(p)),o.now,len,force()),guess:bassBar&&bassBar.guess,wrong:i>0};
+  bassBar={chords:o.now,notes:((l)=>l&&rest>0?l.filter(x=>x.i<rest).map(x=>({...x,n:Math.min(x.n,rest-x.i)})):l)(shapeBass(timeBass(plan.notes,full,len,timeOf(p)),full,len,force())),guess:bassBar&&bassBar.guess,wrong:i>0};
 }
 let barNo=-1,fillPat=null,fillLen=0,crashDue=false,nudge=false,drift=0;
 function schedule(){
@@ -1798,7 +1800,7 @@ function schedule(){
       if(loop.swap&&step%p.n===0){swapLoop(next);six=loop.six;}
     }
     const len=p.n,i=step%len;
-    if(songActive()){const c=run.cur[Math.floor(i*run.cur.length/len)];root=c.root;type=c.type;const at={sec:run.sec,bar:run.bar,i,len,beat:beatLen()};later(next,()=>{if(playing){if(run.sec===at.sec&&run.bar===at.bar)showSong(i,len);if(i%2===0)Songs.beat(at);}});}
+    let back=false;if(songActive()){const c=run.cur[Math.floor(i*run.cur.length/len)];root=c.root;type=c.root===null?'':c.type;back=!!run.nc&&c.root!==null;run.nc=c.root===null;if(back&&i===0)crashDue=true;const at={sec:run.sec,bar:run.bar,i,len,beat:beatLen()};later(next,()=>{if(playing){if(run.sec===at.sec&&run.bar===at.bar)showSong(i,len);if(i%2===0)Songs.beat(at);}});}
     if(step%len===0){filling=fillReq||(songActive()&&filling);fillReq=false;}
     if(i===0){
       barNo++;fillPat=null;expect=null;
@@ -1845,7 +1847,7 @@ function schedule(){
       if(i%(len/2)===len/4)expect=null; // you didn't go there after all
       remember(i,len,six);
     }
-    if(i>0&&(!bassBar||!bassBar.chords||!BassLines.same(bassBar.chords[i],sure?outlook(i,len).now[i]:chordNow())))writeBar(i,len,six,p);
+    if(i>0&&(back||!bassBar||!bassBar.chords||!BassLines.same(bassBar.chords[i],sure?outlook(i,len).now[i]:chordNow())))writeBar(i,len,six,p);
     extras(t,i,len,six);
     const note=bassBar&&bassBar.notes&&bassBar.notes.find(x=>x.i===i);
     if(note){
@@ -1867,7 +1869,7 @@ function endSong(t){
   const all=run.plan.flatMap(s=>s.bars.flat()),last=all[all.length-1],home=all[0],c=run.key!==null&&home.root%12===run.key&&!BassLines.same(home,last)&&[5,7].includes((last.root-home.root+12)%12)?home:last;
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
-function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();hushLayers(ctx.currentTime);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(ctx.currentTime);g.gain.setTargetAtTime(0,ctx.currentTime,0.12);}padNow=solo=null;if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){run.rest=false;if(loopIn){loopIn.gain.cancelScheduledValues(0);loopIn.gain.value=1;}step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];solo=padNow=soloBeat=null;soloEnd=0;next=startBeat();
+function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();hushLayers(ctx.currentTime);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(ctx.currentTime);g.gain.setTargetAtTime(0,ctx.currentTime,0.12);}padNow=solo=null;if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){run.rest=run.nc=false;if(loopIn){loopIn.gain.cancelScheduledValues(0);loopIn.gain.value=1;}step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];solo=padNow=soloBeat=null;soloEnd=0;next=startBeat();
     if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
       if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
       const lead=page==='sound'?0:countLead();next=ctx.currentTime+0.1+lead;loop.target=next;clickIn(next,lead);showSong();}
@@ -1887,7 +1889,7 @@ function openLesson(){
 function endLesson(){if(playing)toggle();lesson=null;root=null;type='';lcd($('note'),'--');}
 function newRound(){
   // your own song's chords half the time, so it learns on changes you really play
-  const yours=song.parts.map(p=>barsOf(p.chords).slice(0,4)).filter(b=>b.length>1&&new Set(b.flat().map(c=>c.name)).size>1);
+  const yours=song.parts.map(p=>barsOf(p.chords).slice(0,4)).filter(b=>b.length>1&&b.flat().every(c=>c.root!==null)&&new Set(b.flat().map(c=>c.name)).size>1);
   const bars=yours.length&&Math.random()<0.5?yours[Math.floor(Math.random()*yours.length)]:barsOf(STOCK[Math.floor(Math.random()*STOCK.length)]);
   const style=$('feel').value,p=P[style],key=BassLines.keyOf(bars.flat());
   Object.assign(lesson,{style,chords:bars,key,side:0,pair:BassLines.pair({style,rows:p.b,beat:beatLen(),key,taste},bars.map(b=>spread(b,p.n)))});
