@@ -131,20 +131,17 @@ def strings(get):
         yield note, False, fades(x, 0.12, 0.5)
 
 def steel(folder):
-    """Real electric guitar strings, treated the way a pedal steel player's rig does: bright pickup, clean amp, and a foot on the volume pedal"""
+    """Real electric guitar strings without the pick: only the ringing part of each, held up by a volume pedal and rounded off at the top"""
     for name in 'Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6'.split():
         sr, x = wavfile.read(f'{folder}/{name}.wav'); assert sr == SR
-        x = x.astype(float); x = x.mean(1) if x.ndim > 1 else x; x = x/abs(x).max(); x = x[start(x, 0.05):]
+        x = x.astype(float); x = x.mean(1) if x.ndim > 1 else x; x = x/abs(x).max(); x = x[start(x, 0.05):][int(SR*0.16):]
         x = sosfiltfilt(butter(2, 110, 'highpass', fs=SR, output='sos'), x)
-        e = level(x, 50); x = x*np.minimum(9, (e.max()/e)**0.62); x /= abs(x).max()                # the volume pedal holds the note up as the string dies
-        high = sosfiltfilt(butter(1, 1500, 'highpass', fs=SR, output='sos'), x)
-        x = resample_poly(np.tanh(1.7*resample_poly(x + 1.6*high, 4, 1) + 0.25), 1, 4)[:len(x)]        # treble up, into a warm clean amp
-        x = sosfiltfilt(butter(2, [120, 6000], 'bandpass', fs=SR, output='sos'), x)
-        x += 0.5*sosfiltfilt(butter(1, [1900, 3800], 'bandpass', fs=SR, output='sos'), x)
-        note = NAMES.index(name[:-1].replace('s', '#')) + 12*int(name[-1]) + 12; yield note, False, fades(x[:int(SR*3.6)], 0.004, 0.8)
+        x = sosfiltfilt(butter(1, 2600, 'lowpass', fs=SR, output='sos'), x)      # twice through: a soft slope, no edge
+        e = level(x, 90); x = x*np.minimum(12, (e.max()/e)**0.85); x /= abs(x).max()
+        note = NAMES.index(name[:-1].replace('s', '#')) + 12*int(name[-1]) + 12; yield note, False, fades(x[:int(SR*4)], 0.03, 0.8)
 
 if __name__ == '__main__':
     get, folder, guitar, keys, horn, out = soundfont(sys.argv[1]), *sys.argv[2:7]; os.makedirs(out, exist_ok=True)
     pack(piano(get), 112, f'{out}/piano.json'); pack(fiddle(folder), 96, f'{out}/fiddle.json')
-    pack(strings(get), 112, f'{out}/strings.json'); pack(steel(guitar), 96, f'{out}/steel.json')
+    pack(strings(get), 112, f'{out}/strings.json'); pack(steel(guitar), 72, f'{out}/steel.json')
     pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json'); pack(sax(horn), 64, f'{out}/sax.json')
