@@ -7,6 +7,8 @@
 @font-face{font-family:Label;font-weight:700;src:url(../fonts/Barlow-700.woff2) format('woff2')}
 /* every light is one green; --hot is the brightest, for what needs a second look */
 :root{--lit:#7cffb2;--hot:#e6fff0;--soft:#f2f4f7;--dim:#8fa89a;--off:#12301f;--glass:#000;--ink:#04120a;--line:#2a2f37;--key:#101317}
+/* brushed red metal: side-to-side hairlines over soft bands of light. The lines come from tools/build_brushed.py */
+:root{--metal:url(brushed.webp) 50% 0/500px,linear-gradient(97deg,rgba(60,0,6,.45),rgba(255,214,208,.02) 14%,rgba(255,214,208,.27) 31%,rgba(255,214,208,.06) 48%,rgba(60,0,6,.2) 62%,rgba(255,214,208,.17) 80%,rgba(60,0,6,.4)),linear-gradient(#cf1f2b,#a50f1b);--metal-mix:overlay,normal,normal}
 *{box-sizing:border-box;touch-action:pan-x pan-y}
 html{-webkit-text-size-adjust:100%}select,input{font-size:16px!important}#bpm{font-size:34px!important}
 [hidden]{display:none!important}
@@ -17,7 +19,7 @@ button,input,select{font:inherit;color:inherit}button{border:0;padding:0;margin:
 /* the box */
 .pedal{position:relative;width:100%;max-width:430px;flex:1;min-height:0;max-height:900px;margin:auto;display:flex;flex-direction:column;gap:12px;
 padding:calc(8px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));border-radius:26px;overflow:hidden;
-background:url(../texture.png) 0 0/128px,linear-gradient(165deg,#d3202a,#a90f1a 45%,#7d0811);
+background:var(--metal);background-blend-mode:var(--metal-mix);
 box-shadow:inset 0 2px 2px #ff8a8a,inset 0 -6px 12px rgba(0,0,0,.5),inset 3px 0 5px rgba(255,255,255,.12),inset -3px 0 6px rgba(0,0,0,.3)}
 .pedal::before,.pedal::after{content:"";position:absolute;top:calc(9px + env(safe-area-inset-top));width:13px;height:13px;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.6);
 background:linear-gradient(45deg,transparent 44%,#26272a 44% 56%,transparent 56%),radial-gradient(circle at 35% 30%,#fff,#a6a9ad 55%,#5d6064)}
@@ -99,14 +101,14 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 .tabbed .pedal{padding-bottom:calc(84px + env(safe-area-inset-bottom))}.tabbed .pedal.full{padding-bottom:0}.tabbed .full .page{padding-bottom:calc(92px + env(safe-area-inset-bottom));scroll-padding-bottom:92px}
 .full #pgTeach>.row,.full #close{display:none}.full .page h2,.full .page h3{font-family:inherit}
 /* home */
-#hLogo{border-radius:18px;padding:26px 20px;margin:4px 0 14px;text-align:center;background:url(../texture.png) 0 0/128px,linear-gradient(165deg,#d3202a,#a90f1a 45%,#7d0811);box-shadow:inset 0 2px 2px #ff8a8a,inset 0 -4px 10px rgba(0,0,0,.4)}#hLogo svg{width:min(100%,250px);fill:#fff;display:block;margin:auto}
+#hLogo{border-radius:18px;padding:26px 20px;margin:4px 0 14px;text-align:center;background:var(--metal);background-blend-mode:var(--metal-mix);box-shadow:inset 0 2px 2px #ff8a8a,inset 0 -4px 10px rgba(0,0,0,.4)}#hLogo svg{width:min(100%,250px);fill:#fff;display:block;margin:auto}
 #hBody h3{margin:18px 0 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#8b93a1}#hBody p{margin:6px 0 12px}
 .full #pgHome .go{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:14px}#hBody .go span{flex:1;min-width:0}#hBody .go b{display:block;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hBody .go em{font-style:normal;font-size:14px;color:#8b93a1}#hBody .go i{flex:none;width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#8dffb8,#35dcd0);display:grid;place-items:center}#hBody .go svg{width:24px;height:24px;fill:none;stroke:#001a0d;stroke-width:2;stroke-linejoin:round}
 #setOn{width:100%;margin:4px 0 8px}
 /* on stage: the sheet looks like the scroller, with the pedal as a strip underneath */
 .pedal.stage{padding:env(safe-area-inset-top) 0 0;gap:0;max-height:none;border-radius:0;background:#000;box-shadow:none}.stage::before,.stage::after,.stage h1,.stage .tabs{display:none!important}
 .stage .glass{border-radius:0;box-shadow:none;background:#000}.stage .glass::after{display:none}
-.stage .controls{gap:8px;padding:10px 14px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:url(../texture.png) 0 0/128px,linear-gradient(165deg,#d3202a,#a90f1a 45%,#7d0811);box-shadow:inset 0 2px 2px #ff8a8a,0 -4px 14px rgba(0,0,0,.6)}
+.stage .controls{gap:8px;padding:10px 14px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:var(--metal);background-blend-mode:var(--metal-mix);box-shadow:inset 0 2px 2px #ff8a8a,0 -4px 14px rgba(0,0,0,.6)}
 .stage .stomps{row-gap:5px}.stage .stomps button{width:62px;height:66px}.stage .stomps button::before{width:62px;height:54px;background:linear-gradient(150deg,#f4f5f6,#8f9297 50%,#d5d7da)}.stage .stomps button::after{left:10px;bottom:6px;width:42px;height:42px}.stage .stomps i{left:25px;top:-3px}.stage .stomps .lab{line-height:22px}.stage .stomps::before{height:22px}
 #pgWords{--mint:#7cffb2;display:flex;flex-direction:column;padding:0;overflow:hidden;background:#000;color:#f2f4f7;font-family:-apple-system,system-ui,sans-serif;font-weight:400;container-type:size}
 #pgWords button,#pgWords select{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px;font-weight:400}#pgWords button.sel{background:linear-gradient(135deg,#8dffb8,#35dcd0)!important;border-color:transparent!important;color:#001a0d!important;font-weight:700}
