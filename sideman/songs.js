@@ -75,24 +75,39 @@ const KNOWN={
 "Southern rock lope":'53f6e865 95287d79'};
 const titleNo=t=>{let x=2166136261;for(const c of String(t||'').toLowerCase().replace(/[^a-z0-9]/g,''))x=Math.imul(x^c.charCodeAt(0),16777619)>>>0;return x.toString(16);};
 const knownStyle=s=>{const n=titleNo(s.title),k=Object.keys(KNOWN).find(k=>KNOWN[k].split(' ').includes(n));return k&&Object.keys(P).find(x=>x.startsWith(k));};
-function build(s){
+const srcOf=q=>q.base+'|'+ChordSheet.barText(q);
+// a song set up before N.C. counted as a bar
+const misses=s=>!!s.text&&read(s).sections.some(q=>srcOf(q).includes('N.C.')&&!s.parts.some(p=>p.src===srcOf(q)));
+function build(s,same0){ // same0: the words are the same, so the order and repeats you set stay
   if(!s.text){s.parts=s.parts||[];s.seq=s.seq||[];return;}
   const x=read(s),old=s.parts||[],parts=[],seq=[];if(!s.per)s.per=guessPer(s,x);
+  const now=new Set(x.sections.map(srcOf)),grew={}; // grew: sections saved before N.C. counted as a bar
   x.sections.forEach((q,i)=>{
     if(!q.slots.length)return;
-    const src=q.base+'|'+ChordSheet.barText(q),text=ChordSheet.barText(q,s.per);let p=parts.find(p=>p.src===src);
+    const src=srcOf(q),text=ChordSheet.barText(q,s.per);let p=parts.find(p=>p.src===src);
     if(!p){
       p=old.find(o=>o.src===src);const base=q.title.replace(/\s*\d+\s*$/,'')||q.title;
+      if(!p&&src.includes('N.C.')){
+        const was=q.base+'|'+ChordSheet.barText(ChordSheet.without(q)),o=old.find(o=>o.src===was);
+        if(o){grew[src]=barsOf(text).map(b=>b.some(c=>c.root!==null));
+          if(now.has(was))p={id:newId(),src,name:q.title,style:'',...(o.mix?{mix:{...o.mix},own:true}:{}),...(o.bpm?{bpm:o.bpm}:{})}; // the same part without the rest is still in the song
+          else{p=o;p.src=src;}}
+      }
       if(!p)p={id:newId(),src,name:/^part$/i.test(base)||parts.some(o=>o.name===base)?q.title:base,style:''};
-      if(p.chords===undefined||p.chords===p.made)p.chords=text; // bars you corrected yourself are left alone
+      if(p.chords===undefined||p.chords===p.made&&!(grew[src]&&p.loop))p.chords=text; // bars you corrected yourself are left alone
       p.made=text;parts.push(p);
     }
     seq.push({id:p.id,reps:q.reps,sec:i});
   });
   const sig=JSON.stringify(seq.map(q=>[parts.find(p=>p.id===q.id).src,q.reps,q.sec]));
-  s.parts=[...parts,...old.filter(o=>!o.src)];if(s.sig!==sig||!s.seq){ // the words changed: each section keeps the bar its band comes in on
+  // the band still comes in on the same chord when the section has gained bars
+  const later1=q=>{const y=x.sections[q.sec],g=y&&grew[srcOf(y)],p=parts.find(p=>p.id===q.id);if(!g||!(q.enter>1)||p.chords!==p.made)return;
+    const at=g.map((b,k)=>b?k:-1).filter(k=>k>=0),n=at.length;if(n)q.enter=Math.floor((q.enter-1)/n)*g.length+at[(q.enter-1)%n]+1;};
+  s.parts=[...parts,...old.filter(o=>!o.src)];
+  if(same0){for(const q of s.seq){const n=seq.find(y=>y.sec===q.sec);if(n&&q.sec!==undefined)q.id=n.id;later1(q);}s.sig=sig;}
+  else if(s.sig!==sig||!s.seq){ // the words changed: each section keeps the bar its band comes in on
     const was=s.seq||[],same=was.length===seq.length,nth=(l,i)=>l.slice(0,i).filter(x=>x.id===l[i].id).length;
-    seq.forEach((q,i)=>{const o=same?was[i]:was.filter(x=>x.id===q.id)[nth(seq,i)];if(o&&o.enter!==undefined)q.enter=o.enter;});s.seq=seq;s.sig=sig;}
+    seq.forEach((q,i)=>{const o=same?was[i]:was.filter(x=>x.id===q.id)[nth(seq,i)];if(o&&o.enter!==undefined)q.enter=o.enter;later1(q);});s.seq=seq;s.sig=sig;}
   s.seq=s.seq.filter(q=>s.parts.some(p=>p.id===q.id));if(!s.seq.length)s.on=false;else if(!old.length)s.on=true;
 }
 // Recording a loop used to lock the band settings of that moment into the part, over anything changed later. Those become the song's.
@@ -107,7 +122,7 @@ const fresh=setup0();
 function setup0(){return {...snap(),when:$('when').value,key:$('key').value};}
 function openSong(s,to='words'){
   if(playing)toggle();const again=s===song&&!!s.parts;stopLoop();ramp=false;setSpeed(1);if(!song.mix&&!again)home=setup();practice=cue=null;song=s;
-  if(!s.parts||!s.seq)build(s);save();store();
+  if(!s.parts||!s.seq||misses(s))build(s,!!s.seq);save();store();
   if(ctx)ready=loadTakes();
   const st=s.mix?null:knownStyle(s)||(s.genre?styleFor(s.genre):null);
   if(!again){$('vInt').value='0.5';$('feelTime').value='';for(const k of LAYERS){$(k).checked=false;$(volOf(k)).value='0.75';}}unlockSounds(s);
@@ -232,7 +247,7 @@ function progress(){
   const key=[now,then,p.at,bar,x.part,size,say,p.enter,quiet()].join();if(key===drawn&&!box.hidden)return;drawn=key;box.hidden=false;
   const [c,c2,b,s,e]=box.firstChild.children,row=box.lastChild;put2(b,titleOf(p.at));put2(s,(bar+1)+' of '+size);put2(e,say);put2(c,now);put2(c2,then?'\u203a '+then:'');e.className=(soon?'soon ':'')+(/^Band in \d/.test(say)?'band':'');
   while(row.children.length>size)row.lastChild.remove();while(row.children.length<size)row.append(el('u'));row.className=size>32?'many':'';
-  [...row.children].forEach((u,i)=>{u.className=out1(p,i)?'rest':'';u.style.setProperty('--f',i<bar?'100%':i===bar?Math.round(x.part*100)+'%':'0%');});
+  [...row.children].forEach((u,i)=>{u.className=out1(p,i)||(p.bars[i]||[]).every(c=>c.root===null)?'rest':'';u.style.setProperty('--f',i<bar?'100%':i===bar?Math.round(x.part*100)+'%':'0%');});
   box.setAttribute('aria-valuemax',size);box.setAttribute('aria-valuenow',bar+1);box.setAttribute('aria-valuetext',titleOf(p.at)+', bar '+(bar+1)+' of '+size+'. '+say+'. Chord '+now+(then?', then '+then:''));
 }
 const put2=(e,t)=>{if(e.textContent!==t)e.textContent=t;};
@@ -245,12 +260,12 @@ function mark(plan,bar,at){
 }
 // ---- The band follows you: the sheet moves on when you strum the next written chord
 const track={k:-1,trail:[],ear:[],was:''};
-const idOf=n=>{const c=parseChord(n);return c?c.root%12+(/^m(?!aj)/.test(c.type)?'m':''):'?';};
+const idOf=n=>{const c=parseChord(n);return c&&c.root!==null?c.root%12+(/^m(?!aj)/.test(c.type)?'m':''):'?';};
 function makeTrail(){
   if(practice!==null&&!song.seq[practice])practice=null;
   const t=[];track.k=-1;track.ear=[];
   song.seq.forEach((q,at)=>{const sec=secOf(at);if(!sec||(practice!==null&&practice!==at))return;
-    for(let r=0;r<q.reps;r++)for(const s of sec.slots){const id=idOf(s.name),l=t[t.length-1];if(l&&l.id===id)l.slots.push(s);else t.push({id,slots:[s]});}});
+    for(let r=0;r<q.reps;r++)for(const s of sec.slots){const id=idOf(s.name),l=t[t.length-1];if(s.name==='N.C.'){if(l)l.slots.push(s);continue;}if(l&&l.id===id)l.slots.push(s);else t.push({id,slots:[s]});}});
   track.trail=t;
 }
 function strummed(id){
