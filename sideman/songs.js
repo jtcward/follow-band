@@ -150,7 +150,7 @@ function pickSpeed(v){
 // the same size as in the scroller until it is changed here
 const wordSize=()=>get(SIZE)||Math.max(14,Math.min(34,get('cs_fs')||20));
 // ---- Drawing the sheet. Chords sit over their words, and long lines wrap without parting the two.
-const fits=(box=$('wIn'))=>{box.style.fontSize=wordSize()+'px';const m=el('span',{textContent:'0'.repeat(40)});m.style.cssText='position:absolute;visibility:hidden;white-space:pre';box.append(m);const w=m.getBoundingClientRect().width/40;m.remove();return Math.max(12,Math.floor((box.clientWidth-13)/(w||12)));};
+const fits=(box=$('wIn'),px=wordSize())=>{box.style.fontSize=px+'px';const m=el('span',{textContent:'0'.repeat(40)});m.style.cssText='position:absolute;visibility:hidden;white-space:pre';box.append(m);const w=m.getBoundingClientRect().width/40;m.remove();return Math.max(12,Math.floor((box.clientWidth-13)/(w||12)));};
 function drawWords(){
   sheet=read(song);drawLines();
   $('wBox').scrollTop=0;makeSinger();makeTrail();showPractice();showTempos();tools();
@@ -227,6 +227,7 @@ const barOf=(p,s)=>{const i=where(p).indexOf(s);let n=0,bar=0;while(i>=0&&bar<p.
 const silent=p=>{const m=soundOf(partAt(p.at));return !+m.vDrums&&!+m.vBass&&!(p.take&&p.take.play&&+m.vLoop);},out1=(p,bar)=>!quiet()&&(resting(p,bar)||silent(p));
 function spot(){
   if(!playing||page!=='words'||!sheet)return null;const live=songActive();
+  {const s=live&&led()&&quiet()&&afterVoice();if(s)return s;}
   if(live&&!(led()&&quiet()))return run.plan.length?pos1&&run.plan[pos1.sec]?{p:run.plan[pos1.sec],n:pos1.sec,bar:pos1.bar,k:pos1.i/pos1.len,part:(Math.floor(pos1.i/pos1.beat)+1)*pos1.beat/pos1.len}:{p:run.plan[run.sec]||run.plan[0],n:run.sec,bar:0,k:0,part:0}:null;
   // your voice or your guitar has the sheet: the bar is the one written where the light is
   if(!live&&mode()!=='guitar'&&mode()!=='voice')return null;const e=box1(),line=e?sheet.els.indexOf(e):-1,it=sheet.items[line];if(!it||it.sec===undefined||it.sec<0)return null;
@@ -235,7 +236,7 @@ function spot(){
   return {p:plans[n],n,bar:barOf(plans[n],s),slot:where(plans[n]).indexOf(s),part:1,once:true,plans};
 }
 function progress(){
-  const box=$('lvProg'),x=spot();if(!x){if(!playing||page!=='words'||!sheet||!drawn){box.hidden=true;drawn='';}return;}
+  const box=$('lvProg'),x=spot();if(!x){soloEnd();if(!playing||page!=='words'||!sheet||!drawn){box.hidden=true;drawn='';}return;}
   const {p,n,bar}=x,plans=x.plans||run.plan,size=x.once?p.size:p.bars.length,again=run.rep&&songActive()&&!run.skip,next=again?p:plans[n+1],here=out1(p,bar);
   let say=again?'Repeats':next?'Next: '+titleOf(next.at):'Last section',soon=size-bar<=1&&!!next;
   if(here){const wait=p.enter-1-bar;
@@ -244,11 +245,70 @@ function progress(){
   // the chord to play now, as it is written on the sheet, and the next different one
   const all=(x.once?p.one:p.bars).flat(),row1=(x.once?p.one:p.bars)[bar],i1=x.slot>=0?x.slot:(x.once?p.one:p.bars).slice(0,bar).flat().length+Math.floor((x.k||0)*row1.length);
   const now=(all[i1]||row1[0]).name,then=([...all.slice(i1+1),...(next?next.bars.flat():[])].find(c=>c.name!==now)||{}).name||'';
+  solo(p,n,bar,size,next,x,i1);
   const key=[now,then,p.at,bar,x.part,size,say,p.enter,quiet()].join();if(key===drawn&&!box.hidden)return;drawn=key;box.hidden=false;
   const [c,c2,b,s,e]=box.firstChild.children,row=box.lastChild;put2(b,titleOf(p.at));put2(s,(bar+1)+' of '+size);put2(e,say);put2(c,now);put2(c2,then?'\u203a '+then:'');e.className=(soon?'soon ':'')+(/^Band in \d/.test(say)?'band':'');
   while(row.children.length>size)row.lastChild.remove();while(row.children.length<size)row.append(el('u'));row.className=size>32?'many':'';
   [...row.children].forEach((u,i)=>{u.className=out1(p,i)||(p.bars[i]||[]).every(c=>c.root===null)?'rest':'';u.style.setProperty('--f',i<bar?'100%':i===bar?Math.round(x.part*100)+'%':'0%');});
   box.setAttribute('aria-valuemax',size);box.setAttribute('aria-valuenow',bar+1);box.setAttribute('aria-valuetext',titleOf(p.at)+', bar '+(bar+1)+' of '+size+'. '+say+'. Chord '+now+(then?', then '+then:''));
+}
+// ---- A solo: the neck with the notes that fit, and the words you sing next. The notes come from solo.js.
+let neckAt=null,neckWas='',neckNo=-1,neckKey=null,neckPlan=null,soloTo=null;
+const SOLO_OFF='sideman.soloOff';let soloOn=true;try{soloOn=localStorage.getItem(SOLO_OFF)!=='1';}catch(e){}
+$('soloOn').checked=soloOn;$('soloOn').onchange=e=>{soloOn=e.target.checked;try{localStorage.setItem(SOLO_OFF,soloOn?'0':'1');}catch(x){}};
+$('neck').querySelector('button').onclick=()=>{neckNo=neckAt;soloEnd();const e=box1();if(e){touched=-9999;bring(e);}};
+function soloEnd(){$('neck').hidden=true;neckWas='';}
+const linesOf=n=>sheet.items.filter(it=>it.t==='line'&&it.sec===n);
+// a solo with words to sing, or with its own tab written out, keeps the sheet
+function isSolo(at){
+  const s=secOf(at),n=sheet.sections.indexOf(s);if(n<0||!Solo.isSolo(s.title))return false;
+  if(linesOf(n).some(it=>/[a-z]/i.test(it.words.replace(/\([^)]*\)|\[[^\]]*\]/g,''))&&!Solo.isSolo(it.words)))return false;
+  const a=sheet.items.findIndex(it=>it.t==='sec'&&it.sec===n),z=sheet.items.findIndex((it,i)=>i>a&&it.t==='sec');
+  return !sheet.items.slice(a,z<0?undefined:z).some(it=>it.t==='tab');
+}
+function songKey(){const all=song.seq.flatMap(q=>barsOf((song.parts.find(p=>p.id===q.id)||{}).chords||'').flat().map(c=>c.name)),k=[song.key,capo(),all.join()].join('|');if(!neckKey||neckKey.k!==k)neckKey={k,key:Solo.keyOf(song.key,capo(),all)};return neckKey.key;}
+// words only: your voice is the clock, and in a solo there is none. So the bars are counted at the song's tempo from the last line you sang.
+function afterVoice(){
+  const n=singer.line(),at=lyric[n];if(!at||!sungAt||!soloOn)return null;const plans=run.plan,q=seqOf(sheet.items[at.item].sec),i=plans.findIndex(p=>p.at===q),p=plans[i+1];
+  if(i<0||!p||(lyric[n+1]&&sheet.items[lyric[n+1].item].sec===sheet.items[at.item].sec)||!isSolo(p.at))return null;
+  const slot=sheet.sections[sheet.items[at.item].sec].slots.find(s=>s.line>=at.item),left=slot?plans[i].size-barOf(plans[i],slot):1;
+  const long=x=>P[$('feel').value].n*15/(x.bpm||bpmNow()),t=(performance.now()-sungAt)/1000-left*long(plans[i]),b=t/long(p),bar=Math.floor(b);
+  if(t<0)return null;
+  if(bar>=p.bars.length){const y=lyric[n+1];if(y&&soloTo!==sungAt){soloTo=sungAt;bring(sheet.els[y.item]);}return null;} // done: the sheet waits at your next line
+  return {p,n:i+1,bar,k:b-bar,part:(Math.floor((b-bar)*4)+1)/4,plans};
+}
+function neckSvg(x,i,to){
+  const X=f=>30+(f-x.lo+.5)*83,Y=s=>22+(s-1)*40,same=(a,b)=>a&&b&&a.s===b.s&&a.f===b.f;let o='';
+  for(let f=x.lo;f<=x.hi+1;f++)o+=`<path d="M${30+(f-x.lo)*83} 22V222" stroke="#4b535f" stroke-width="3"/>`;
+  for(let s=1;s<=6;s++)o+=`<path d="M30 ${Y(s)}H362" stroke="#8b93a1" stroke-width="${.8+s*.35}"/><text x="12" y="${Y(s)}" fill="#8b93a1">${'EBGDAE'[s-1]}</text>`;
+  for(let f=x.lo;f<=x.hi;f++)o+=`<text x="${X(f)}" y="253" fill="#8b93a1">${f===x.lo?(capo()>0?'capo + ':'fret '):''}${f}</text>`;
+  for(const p of x.spots[i]){const aim=same(p,x.land[i]),go=same(p,to);
+    o+=`<g opacity="${p.ok||go?1:.3}"><circle cx="${X(p.f)}" cy="${Y(p.s)}" r="${aim?19:p.in?17:14}" fill="${aim?'#7cffb2':p.in?'#2f9c63':'#000'}" stroke="${p.in?'#7cffb2':'#77808d'}" stroke-width="2"/>${go?`<circle cx="${X(p.f)}" cy="${Y(p.s)}" r="${aim?21:18}" fill="none" stroke="#fff" stroke-width="4"/>`:''}<text x="${X(p.f)}" y="${Y(p.s)}" fill="${aim?'#04120a':p.in?'#fff':'#c9ced6'}">${p.n}</text></g>`;}
+  return o;
+}
+function solo(p,n,bar,size,next,x,i){
+  if(neckNo!==p.at)neckNo=-1;neckAt=p.at;
+  if(!soloOn||!isLive()||neckNo===p.at||!isSolo(p.at))return soloEnd();
+  const bars=x.once?p.one:p.bars,all=bars.flat(),names=all.map(c=>c.name);if(names.every(c=>c==='N.C.'))return soloEnd();
+  const key=songKey(),k2=names.join()+key.note+key.minor+capo();if(!neckPlan||neckPlan.k!==k2)neckPlan={k:k2,...Solo.plan(names,key,capo())};
+  // the chord after this one, and whether it is close enough to aim for
+  const from=bars.slice(0,bar).flat().length,row=bars[bar],inBar=i-from,late=(x.k||0)*row.length-inBar>=.5,after=i+1<all.length?names[i+1]:next?next.bars[0][0].name:'',left=size-bar;
+  let j=i+1;while(j<all.length&&names[j]===names[i])j++;const far=j<all.length?names[j]:next&&next.bars[0][0].name!==names[i]?next.bars[0][0].name:'',soon=after&&after!==names[i];
+  const box=$('neck');box.hidden=false;
+  const k=[p.at,x.once,bar,i,late,size,next&&next.at,pedalBox.contains('calm'),box.clientHeight,box.clientWidth,wordSize(),k2].join();if(k===neckWas)return;neckWas=k;
+  const [now,,say,then]=box.querySelector('.hd').children;put2(now,names[i]);put2(then,far||(next?names[i]:''));put2(say,!far?(next?'stays on':''):soon?(inBar+1<row.length?'next':'next bar'):'stays, then');
+  const svg=box.querySelector('svg');svg.innerHTML=neckSvg(neckPlan,i,late?neckPlan.land[i+1]:null);svg.setAttribute('aria-label','Notes for '+names[i]+': '+(Solo.tones(names[i]).join(', ')||'any that fit'));
+  const vs=box.querySelector('.vs'),h=vs.firstChild.children;vs.hidden=!next;if(!next)return;
+  const again=next===p;put2(h[0],again?'Again':titleOf(next.at));put2(h[1],left===1?'next bar':'in '+left+' bars');vs.classList.toggle('near',left<=2);nextWords(vs.lastChild,again?null:secOf(next.at));
+  if(vs.lastChild.firstChild)vs.lastChild.firstChild.classList.toggle('on',left===1);
+}
+// as many of the next lines as there is room for, in the sheet's own size; the first one always fits
+function nextWords(w,sec){
+  const n=sheet.sections.indexOf(sec),k=[song.id,n,w.clientWidth,w.clientHeight,wordSize()].join();if(w.dataset.k===k)return;w.dataset.k=k;w.replaceChildren();if(n<0)return;
+  const lines=linesOf(n);for(let px=wordSize();;px--){
+    const wide=fits(w,px);w.replaceChildren();
+    for(const it of lines){const e=lineEl({...it},wide);w.append(e);if(w.scrollHeight>w.clientHeight+1){if(e!==w.firstChild)e.remove();break;}}
+    if(px<=13||w.scrollHeight<=w.clientHeight+1)return;}
 }
 const put2=(e,t)=>{if(e.textContent!==t)e.textContent=t;};
 function where(plan){ // for each chord of the part as the band plays it, the slot on the sheet
@@ -363,7 +423,8 @@ $('loop').addEventListener('click',()=>{if(page==='words'&&songActive()&&mode()!
 // so while it listens the guitar input is closed, and it is opened again afterwards. It hears whichever input the phone gives it.
 let singer=null,lyric=[],heardWords='',rec=null,wantVoice=false,listening=false,voiceAt=-1,sungAt=0,quietSince=0,fails=0;
 function makeSinger(){
-  lyric=[];let gap=false;sheet.items.forEach((it,n)=>{if(it.t==='tab'||(it.t==='line'&&!it.words.trim()))gap=true;if(it.t==='line'&&VoiceFollow.singable(it.words)){lyric.push({raw:it.words,sec:Math.max(0,it.sec),gap,item:n});gap=false;}});
+  lyric=[];let gap=false,part=-1,last=null; // parts are counted by the ones with words, so a solo between two verses is not a part you have to sing first
+  sheet.items.forEach((it,n)=>{if(it.t==='tab'||(it.t==='line'&&!it.words.trim()))gap=true;if(it.t==='line'&&VoiceFollow.singable(it.words)){if(it.sec!==last){part++;last=it.sec;}lyric.push({raw:it.words,sec:part,gap,item:n});gap=false;}});
   singer=VoiceFollow.follow(lyric);voiceAt=-1;sungAt=0;heardWords='';
 }
 function sang(n,byHand){
