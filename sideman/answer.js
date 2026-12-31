@@ -29,13 +29,16 @@ const PLAYERS={
   wurli:{low:57,high:76,mid:67,beat:[[0,3],[0],[0,2],[0,3]],quick:[[0,3],[0,1,3]],six:[[0,4],[0,2,4],[0]],pair:0.6,slip:0.3,end:2,full:true},
   bells:{low:67,high:88,mid:77,beat:[[0],[0,2],[0]],quick:[[0,2],[0]],six:[[0],[0,4],[0,2,4]],pair:0.45,slip:0,end:3},
   sax:{low:57,high:81,mid:71,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:0,end:3.5},
+  // roll here is a tremolo: the last note is kept alive with quick strokes
+  mandolin:{low:62,high:86,mid:74,beat:[[0,2],[0,2],[0,1,2],[0,2,3]],quick:[[0,1,2,3],[0,1,2],[0,2,3]],six:[[0,2,4],[0,2,4],[0,2,3,4]],pair:0.4,slip:0.45,end:3,trem:0.7},
+  trumpet:{low:62,high:81,mid:71,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:1,end:3},
   steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9,end:3.8,thin:0.45},
   fiddle:{low:62,high:83,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.6}};
 // o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
 // beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
 // Gives {notes:[{i,n,m,v,main,slide,pair,crush,blue,gliss,roll}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
 function phrase(o){
-  if(o.kind==='sax'){const got=blow(o);if(got)return got;}
+  if(o.kind==='sax'||o.kind==='trumpet'){const got=blow(o);if(got)return got;}
   if(o.kind==='honky'&&o.beat===4){const got=barrel(o);if(got)return got;}
   const P=PLAYERS[o.kind]||PLAYERS.piano,rnd=o.rnd||Math.random,pick=a=>a[Math.floor(rnd()*a.length)],n=o.chords.length,beat=o.beat;
   const chordAt=i=>i<n?o.chords[i]:o.next,quick=o.sec>0.1;
@@ -87,6 +90,7 @@ function phrase(o){
       if(P.pair&&rnd()<(end?1:P.pair))x.pair=under(m,c);
       if(end&&P.roll&&x.pair&&rnd()<P.roll)x.roll=true;
       if(end&&P.full)x.full=true;
+      if(end&&P.trem&&rnd()<P.trem)x.trem=true;
     }
     return x;});
   return {notes,rhythm};
@@ -140,9 +144,13 @@ const HORN={4:{hold:[[0,12,'s']],sob:[[0,16,'sc']],rise:[[0,7],[2,9],[3,12,'a']]
     push:[[0,12],[3,14,'a']],fall:[[0,12,'g'],[2,9],[3,7,'q']],blue:[[0,7,'a'],[2,3],[3,2,'q']],lean:[[0,14,'s'],[2,12]],sigh:[[0,17,'a'],[2,16]],talk:[[0,12,'a'],[1,12,'q'],[3,14]],rest:[[2,7,'s']],pick:[[2,9,'q'],[3,12]]},
   6:{hold:[[0,12,'s']],sob:[[0,16,'sc'],[4,14]],rise:[[0,7],[2,9],[4,12,'a']],turn:[[0,16,'a'],[2,14],[4,12]],lean:[[0,14,'s'],[2,12],[4,9,'q']],late:[[2,9,'q'],[4,12,'sa']]}};
 const LATE=['late','rest','pick'];
+// ---- Trumpets: two players in close harmony, as on the border ballads. The same idea, with short tongued notes (t) and held ones
+const BRASS={4:{hold:[[0,12]],call:[[0,7,'t'],[2,12]],tongue:[[0,12,'t'],[1,12,'t'],[2,12]],climb:[[0,7],[2,9],[3,12]],fall:[[0,16],[2,14],[3,12]],arch:[[0,12],[2,16]],top:[[0,16,'t'],[2,16]],lean:[[0,14],[2,12]],walk:[[0,12],[2,14]],
+    late:[[2,12]],pick:[[2,7,'t'],[3,7,'t']],rest:[[2,7]]},
+  6:{hold:[[0,12]],tongue:[[0,12,'t'],[2,12,'t'],[4,12]],climb:[[0,7],[2,9],[4,12]],fall:[[0,16],[2,14],[4,12]],arch:[[0,12],[4,16]],late:[[4,7]],pick:[[2,7,'t'],[4,7,'t']]}};
 function blow(o){
-  const P=PLAYERS.sax,rnd=o.rnd||Math.random,n=o.chords.length,B=o.beat,set=HORN[B];if(!set)return null;
-  const beats=Math.ceil(n/B),end=o.next?n:Math.max(0,n-B),names=Object.keys(set).filter(k=>o.sec>0.1||!['run','turn'].includes(k)),old=o.rhythm&&o.rhythm.length===beats&&o.rhythm.every(k=>names.includes(k))?o.rhythm:null;
+  const brass=o.kind==='trumpet',P=PLAYERS[o.kind],rnd=o.rnd||Math.random,n=o.chords.length,B=o.beat,set=(brass?BRASS:HORN)[B];if(!set)return null;
+  const beats=Math.ceil(n/B),end=o.next?n:Math.max(0,n-B),names=Object.keys(set).filter(k=>o.sec>0.1||!['run','turn','climb','fall','tongue'].includes(k)),old=o.rhythm&&o.rhythm.length===beats&&o.rhythm.every(k=>names.includes(k))?o.rhythm:null;
   let best=null,top=-1e9;
   for(let go=0;go<160;go++){
     const cells=old&&go<100?old:Array.from({length:beats},(_,b)=>{const l=names.filter(k=>b===0||!LATE.includes(k));if(!b&&beats>1&&rnd()<0.45)return LATE.filter(k=>names.includes(k))[Math.floor(rnd()*LATE.filter(k=>names.includes(k)).length)];return l[Math.floor(rnd()*l.length)];});
@@ -157,7 +165,7 @@ function blow(o){
     for(let k=0;k<notes.length;k++){
       const x=notes[k],next=notes[k+1];x.n=next?next.i-x.i:Math.round((B===6?7:8)+rnd()*(B===6?5:7));x.main=!next||fits(x.m,x.c)&&(x.i%B===0||x.n>2);
       if(!fits(x.m,x.c)){if(!next||x.n>2||Math.abs(next.m-x.m)>3||next.m===x.m||mod(x.m-x.c.root,12)!==3&&!scale(x.c,o.key).has(mod(x.m,12))){ok=false;break;}x.blue=true;}
-      if(next){const d=Math.abs(next.m-x.m);score-=d>9?2.5:d>5?0.5:d===0?0.5:0;}
+      if(next){const d=Math.abs(next.m-x.m);score-=d>9?2.5:d>5?0.5:d===0&&!brass?0.5:0;}
     }
     if(!ok)continue;
     score-=Math.abs(m-P.mid)*0.05+(cells.length-new Set(cells).size)*0.6;if(notes.length<3)score-=1.2;if(notes.length>8)score-=0.8;if(cells.some(k=>['lean','sigh','sob','blue'].includes(k)))score+=0.6;
@@ -166,6 +174,9 @@ function blow(o){
   }
   if(!best)return null;const {notes,cells}=best,N=notes.length,peak=notes.reduce((a,x,k)=>x.m>=notes[a].m?k:a,0);
   // one breath: it grows towards the highest note and relaxes after it
+  if(brass)return {rhythm:cells,notes:notes.map(({c,how,...x},k)=>{const s=scale(c,o.key),next=notes[k+1];
+    const pair=x.main||x.n>2||fits(x.m,c)?under(x.m,c):[3,4].map(d=>x.m-d).find(m=>s.has(mod(m,12)))||0; // the second trumpet follows in thirds
+    return {...x,...(x.blue?{c}:{}),pair,slide:0,short:how.includes('t')&&!!next,v:Math.max(0.4,Math.min(1,0.68+0.2*(k<=peak?(k+1)/(peak+1):1-(k-peak)/(N-peak)*0.4)+(rnd()-0.5)*0.08))};})};
   return {rhythm:cells,notes:notes.map(({c,how,...x},k)=>{const arc=0.62+0.2*(k<=peak?(k+1)/(peak+1):1-(k-peak)/(N-peak)*0.5),has=q=>how.includes(q);
     return {...x,...(x.blue?{c}:{}),pair:0,slide:has('s')?(rnd()<0.6?1:2):has('g')?-2:0,cry:has('c')&&(x.i===end?!cells.includes('sob'):true)?55+rnd()*70:0,drop:has('d'),grit:has('a')&&rnd()<0.75,
       v:Math.max(0.3,Math.min(1,arc+(has('a')?0.14:0)-(has('q')?0.24:0)+(rnd()-0.5)*0.12))};})};
