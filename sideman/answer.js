@@ -206,14 +206,5 @@ function drone(c,prev){
   }
   return [low,...best];
 }
-// background singers: three parts, close together, high enough to sit above the band. Each singer moves as little as possible
-function harmony(c,prev){
-  const t=tones(c),up=t.length>3?t.slice(1):t;let best=null,top=1e9;
-  for(let a=57;a<=67;a++)for(let b=a+3;b<=a+6;b++)for(let d=b+3;d<=Math.min(75,b+6);d++){
-    const got=[a,b,d];if(!up.every(p=>got.some(m=>m%12===p)))continue;
-    const cost=(prev?got.reduce((s,m,k)=>s+Math.abs(m-prev[k]),0):0)+Math.abs(d-70)*(prev?0.25:1);if(cost<top){top=cost;best=got;}
-  }
-  return best;
-}
-return {phrase,hold,drone,harmony,snap,fits,same,tones,scale,under,PLAYERS};
+return {phrase,hold,drone,snap,fits,same,tones,scale,under,PLAYERS};
 });

@@ -20,6 +20,4 @@ let far=0,wrong=0;for(const [,l] of songs){let p=null;for(const c of [...l,...l]
 ok('strings hold the whole chord',!wrong,wrong);ok('strings move little',!far,far);
 let off=0,jump=0;for(const [,l] of songs){let p=null;for(const c of [...l,...l]){const h=A.drone(c,p);if(h.length!==4||h.some(m=>!A.fits(m,c))||A.tones(c).some(t=>!h.some(m=>m%12===t))||(h[0]-c.root)%12)off++;if(p&&h.slice(1).some((m,k)=>Math.abs(m-p[k+1])>7))jump++;p=h;}}
 ok('organ holds the whole chord over its root',!off,off);ok('no organ note leaps more than a fifth',!jump,jump);
-let sour=0,leap=0;for(const [,l] of songs){let p=null;for(const c of [...l,...l]){const h=A.harmony(c,p);if(!h||h.some(m=>!A.fits(m,c)))sour++;else if(p&&h.some((m,k)=>Math.abs(m-p[k])>5))leap++;p=h;}}
-ok('the singers stay in the chord',!sour,sour);ok('no singer leaps',!leap,leap);
 console.log('bad',bad);process.exit(bad?1:0);
