@@ -307,10 +307,11 @@ function tools(){
 function tick(){
   progress();
   if(playing!==ran){ran=playing;if(!playing)unlock();if(page==='words'){voiceCheck();liveBar();}}
+  {const n=playing&&page==='words'&&songActive()?counting():0;put1('lvCount',n?String(n):'');$('lvCount').hidden=!n;} // big enough to read from the mic stand
   if(page!=='words'||!sheet)return;
   const live=songActive()&&playing,count=counting(),m=mode(),nx=()=>track.trail[(track.k+1)%track.trail.length];let a='',b='';
-  if(performance.now()<noteTill)a=note;
-  else if(live&&count)a='Count in: '+count;
+  if(live&&count)a='Count in: '+count;
+  else if(performance.now()<noteTill)a=note;
   else if(m==='voice'&&heardWords)a='Heard: '+heardWords;
   else if(live&&run.plan[run.sec])a='Next: '+($('nextChord').dataset.n||'');
   else if(m==='voice')a=listening?'Listening. Start singing.':'Starting to listen for your voice';

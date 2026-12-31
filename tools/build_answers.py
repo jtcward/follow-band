@@ -50,6 +50,14 @@ def cents(x, note):
         b = (f > g*h*0.97) & (f < g*h*1.03); got.append((S[b].max(), 1200*np.log2((f[b]*S[b]**2).sum()/(S[b]**2).sum()/(g*h))))
     return max(got)[1]
 
+def sticks(get, path):
+    """two drumsticks knocked together for the count in: plain 16 bit samples, small enough and free of the silence an mp3 starts with"""
+    out = []
+    for side in 'LR':
+        x = get(f'Sticks({side})')[0]; x = fades(x[start(x, 0.05):][:int(SR*0.11)].copy(), 0.0002, 0.05); x = x/abs(x).max()*0.9
+        out.append(base64.b64encode((x*32767).astype('<i2').tobytes()).decode())
+    json.dump(dict(rate=SR, hits=out), open(path, 'w'))
+
 def pack(notes, kbps, path):
     out = []
     for note, soft, x, *take in notes:
@@ -144,4 +152,4 @@ if __name__ == '__main__':
     get, folder, guitar, keys, horn, out = soundfont(sys.argv[1]), *sys.argv[2:7]; os.makedirs(out, exist_ok=True)
     pack(piano(get), 112, f'{out}/piano.json'); pack(fiddle(folder), 96, f'{out}/fiddle.json')
     pack(strings(get), 112, f'{out}/strings.json'); pack(steel(guitar), 72, f'{out}/steel.json')
-    pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json'); pack(sax(horn), 64, f'{out}/sax.json')
+    sticks(get, f'{out}/sticks.json'); pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json'); pack(sax(horn), 64, f'{out}/sax.json')

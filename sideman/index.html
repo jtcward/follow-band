@@ -134,6 +134,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 .live #lvPop{flex-direction:column;gap:8px;border-radius:18px;padding:12px;background:#101317;max-height:60cqh;overflow:auto}#lvPop[hidden]{display:none!important}#lvPop h3{margin:2px 0 0;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#8b93a1}#lvPop p{margin:0;font-size:14px}#lvPop>div{display:flex;gap:8px}#pgWords #lvPop .seg{flex:1;min-height:44px;background:none;padding:0 6px}
 .live #lvOn.on{display:block;position:absolute;inset:0 0 auto;height:3px;z-index:4;background:linear-gradient(135deg,#8dffb8,#35dcd0);animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}
 .live #lvProg{background:rgba(16,19,23,.97);border:1px solid rgba(255,255,255,.1);border-radius:16px;transition:transform .35s}#lvProg{padding:8px 12px 10px;font-size:15px;line-height:1.25;pointer-events:none!important}#lvProg[hidden]{display:none}.live.calm #lvProg{transform:translateY(72px)}.pedal:not(.live) #lvDock{position:static}
+#lvCount{position:absolute;z-index:5;left:50%;top:56%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;display:grid;place-items:center;background:rgba(16,19,23,.94);border:2px solid var(--mint);color:var(--mint);font:800 60px/1 -apple-system,system-ui,sans-serif;pointer-events:none}#lvCount[hidden]{display:none}
 #lvProg div{display:flex;gap:8px;align-items:baseline;white-space:nowrap}#lvProg strong{font-size:18px;font-weight:800;color:var(--mint)}#lvProg small{font-size:14px;color:#8b93a1;margin:0 6px 0 -3px}#lvProg b{overflow:hidden;text-overflow:ellipsis;min-width:0}#lvProg span{flex:none;color:#8b93a1}#lvProg em{margin-left:auto;font-style:normal;overflow:hidden;text-overflow:ellipsis;min-width:0;color:#8b93a1}#lvProg em.band{flex:none}#lvProg em.soon{color:var(--mint);font-weight:700}
 #lvProg i{display:flex;gap:3px;height:12px;margin-top:7px}#lvProg i.many{gap:1px}#lvProg u{flex:1;min-width:0;border-radius:3px;background:linear-gradient(var(--c),var(--c)) 0/var(--f,0%) 100% no-repeat #24433a;--c:var(--mint)}#lvProg u.rest{--c:#c9ced6;background-color:#2a2f37;height:6px;align-self:center}
 .enter>div{max-height:88%;overflow:auto}.enter .bars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.enter .bars button{min-height:56px;padding:2px;font-size:15px;line-height:1.2;overflow:hidden}.enter .bars b{display:block;font-size:17px}.enter button.sel{background:linear-gradient(135deg,#8dffb8,#35dcd0);color:#001a0d;border-color:transparent;font-weight:700}
@@ -229,7 +230,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <div id="wTop"><button id="wBack" aria-label="Back to the song list">&#8249;</button><b id="wTitle"></b><button id="wEdit">Edit</button><button id="wBand" aria-expanded="false">Knobs</button><button id="wLive" class="sel" aria-label="Hide the band controls">Band</button></div>
 <div id="wNow" role="status"><span id="wSay"></span><span id="wBar"></span></div>
 <div id="wBox"><div id="wIn"></div></div>
-<div id="lvOn"></div>
+<div id="lvOn"></div><div id="lvCount" aria-hidden="true" hidden></div>
 <div id="lvTop" class="lv"><button id="lvHome" aria-label="Songs and set lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h8M4 16h6"/><circle cx="15.5" cy="17.5" r="2.2"/><path d="M17.7 17.5V8l3 1.2"/></svg></button><b id="lvTitle"></b><span id="lvCapo"></span><span id="lvPos"></span><button id="lvSec" aria-label="Jump to a section"></button></div>
 <div id="lvDock"><span id="lvSay" role="status"></span><div id="lvPop" class="lv" hidden></div>
 <div id="lvProg" role="progressbar" aria-label="Place in this section" aria-valuemin="0" hidden><div><strong></strong><small></small><b></b><span></span><em></em></div><i></i></div>
@@ -273,7 +274,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you turn the pedal on.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
-<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). The honky-tonk piano is made from that piano, the soft bell keys from its tine piano and marimba (MIT). Wurlitzer: EP200 recorded by Greg Sullivan (CC BY 3.0), shortened, levelled and warmed up. Saxophone: Sunset Sax by Geoffrey Plitt, made from Weresax by Karoryfer Samples (public domain). Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
+<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). The honky-tonk piano is made from that piano, the soft bell keys from its tine piano and marimba, and the drumsticks in the count in from there too (MIT). Wurlitzer: EP200 recorded by Greg Sullivan (CC BY 3.0), shortened, levelled and warmed up. Saxophone: Sunset Sax by Geoffrey Plitt, made from Weresax by Karoryfer Samples (public domain). Fiddle: tonejs-instruments (CC BY 3.0). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
 <label>Kick<input type="file" accept="audio/*,.wav" id="f_kick"></label>
 <label>Snare<input type="file" accept="audio/*,.wav" id="f_snare"></label>
 <label>Hi-hat / shaker<input type="file" accept="audio/*,.wav" id="f_hat"></label>
@@ -632,7 +633,7 @@ $('on').onclick=async()=>{
     if(!ctx){ctx=new AudioContext({latencyHint:'balanced'});an=ctx.createAnalyser();an.fftSize=8192;an2=ctx.createAnalyser();an2.fftSize=8192;
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
       await loadTape();setInterval(listen,40);setInterval(followTempo,250);setInterval(schedule,25);}
-    await ctx.resume();if(!bus.drums){mixer();restore();loadDrums();loadTakes();download();loadPlayers();}await open();
+    await ctx.resume();if(!bus.drums){mixer();restore();loadDrums();loadTakes();loadSticks();download();loadPlayers();}await open();
     const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
     $('dev').replaceChildren(...list.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)));
     $('dev').value=stream.getAudioTracks()[0].getSettings().deviceId;$('on').hidden=true;
@@ -1103,7 +1104,7 @@ function countIn(){
 // the count in as a musician says it: 1 2 3 4, in time with the clicks. 0 when nothing is being counted in
 function counting(){
   if(!ctx||!playing||!(loop.state==='armed'||songActive()))return 0;
-  const left=loop.target-(ctx.currentTime-(ctx.outputLatency||0)),per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();
+  const left=loop.target-Math.max(loop.first||0,ctx.currentTime-(ctx.outputLatency||0)),per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();
   return left<=0?0:meter-(Math.ceil(left/per-0.001)-1)%meter;
 }
 let counted=0;
@@ -1397,9 +1398,20 @@ function click(t,one){
   const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=one?1700:1200;
   g.gain.setValueAtTime(CLICK,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.06);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.07);loop.nodes.push(o);
 }
+// the count in: two drumsticks knocked together, a little different every time, with the band's room around them
+let stickHits=null;const STICK=0.16;
+async function loadSticks(){
+  if(stickHits)return;try{const r=await fetch('sounds/sticks.json');if(!r.ok)throw 0;const x=await r.json();
+    stickHits=x.hits.map(h=>{const raw=Uint8Array.from(atob(h),c=>c.charCodeAt(0)),v=new DataView(raw.buffer),b=ctx.createBuffer(1,raw.length/2,x.rate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=v.getInt16(i*2,true)/32768;return b;});}catch(e){}
+}
+function stick(t,one,k){
+  if(!stickHits)return click(t,one);const n=ctx.createBufferSource(),g=ctx.createGain(),send=ctx.createGain();
+  n.buffer=stickHits[k%2];n.playbackRate.value=(one?0.97:0.93)*(1+gauss()*0.012);g.gain.value=STICK*(one?1:0.78)*(1+gauss()*0.05);send.gain.value=1.2;
+  n.connect(g).connect(ctx.destination);g.connect(send).connect(roomSend);n.start(t);loop.nodes.push(n);
+}
 function clickIn(at,lead){
-  const per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();if(window.Songs&&Songs.hush()&&!recPart)return;
-  for(let k=1;k*per<=lead+0.01;k++)click(at-k*per,k%meter===0);
+  const per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();loop.first=at-Math.floor((lead+0.01)/per)*per;if(window.Songs&&Songs.hush()&&!recPart)return;
+  for(let k=1;k*per<=lead+0.01;k++)stick(at-k*per,k%meter===0,k);
 }
 // ---- Loop editor. A clip is a whole recording plus the part of it that plays:
 // {data, rate, six, len (16ths in a bar), feel, chart (one chord per 16th), grooves (one per bar), from, to (16ths, may be fractions),
