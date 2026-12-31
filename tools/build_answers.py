@@ -5,7 +5,11 @@ Get the recordings:
   npm pack tonejs-instrument-violin tonejs-instrument-guitar-electric-wav, and unpack each in its own folder
   the Wurlitzer: https://github.com/sfzinstruments/GregSullivan.E-Pianos (download the zip and unpack it)
   the saxophone: https://github.com/GeoffreyPlitt/sunset-sax (the same way)
+  the accordion: https://github.com/freepats/button-accordion-HN
+  the trumpets: https://github.com/sgossner/VSCO-2-CE, folder Brass/Trumpet
+  the mandolin's strings: https://github.com/sgossner/VCSL, folder Chordophones/Composite Chordophones/Strumstick/Finger
 Run: python3 tools/build_answers.py ms/usr/share/sounds/sf2/MuseScore_General_Full.sf2 violin/package/wav guitar/package GregSullivan.E-Pianos-master sunset-sax-main sideman/sounds
+Then: python3 tools/build_answers.py more button-accordion-HN VSCO-2-CE/Brass/Trumpet Strumstick/Finger sideman/sounds
 Needs numpy, scipy and ffmpeg. The pedal steel is made from the electric guitar's strings; the app adds the bends, slides and shake.
 """
 import base64, json, os, struct, subprocess, sys
@@ -50,14 +54,23 @@ def cents(x, note):
         b = (f > g*h*0.97) & (f < g*h*1.03); got.append((S[b].max(), 1200*np.log2((f[b]*S[b]**2).sum()/(S[b]**2).sum()/(g*h))))
     return max(got)[1]
 
+def sticks(get, path):
+    """two drumsticks knocked together for the count in: plain 16 bit samples, small enough and free of the silence an mp3 starts with"""
+    out = []
+    for side in 'LR':
+        x = get(f'Sticks({side})')[0]; x = fades(x[start(x, 0.05):][:int(SR*0.11)].copy(), 0.0002, 0.05); x = x/abs(x).max()*0.9
+        out.append(base64.b64encode((x*32767).astype('<i2').tobytes()).decode())
+    json.dump(dict(rate=SR, hits=out), open(path, 'w'))
+
 def pack(notes, kbps, path):
     out = []
     for note, soft, x, *take in notes:
+        ends = take.pop() if len(take) > 1 else None
         x = x/abs(x).max()*0.9; loud = float(np.sort(level(x))[-int(SR*0.4):].mean())
         ch = 1 if x.ndim == 1 else 2
         mp3 = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-map_metadata', '-1', '-f', 'mp3', '-'],
                              input=x.astype('<f4').tobytes(), capture_output=True, check=True).stdout
-        out.append(dict(m=round(note + cents(x, note)/100, 3), soft=soft, rms=round(loud, 4), mp3=base64.b64encode(mp3).decode(), **(dict(take=take[0]) if take else {})))
+        out.append(dict(m=round(note + cents(x, note)/100, 3), soft=soft, rms=round(loud, 4), mp3=base64.b64encode(mp3).decode(), **(dict(take=take[0]) if take and take[0] else {}), **(dict(loop=ends) if ends else {})))
     json.dump(dict(notes=out), open(path, 'w'), separators=(',', ':')); print(path, len(out), 'notes', os.path.getsize(path)//1024, 'KB')
 
 def piano(get):
@@ -140,8 +153,54 @@ def steel(folder):
         e = level(x, 90); x = x*np.minimum(12, (e.max()/e)**0.85); x /= abs(x).max()
         note = NAMES.index(name[:-1].replace('s', '#')) + 12*int(name[-1]) + 12; yield note, False, fades(x[:int(SR*4)], 0.03, 0.8)
 
-if __name__ == '__main__':
+def read(path, ch=1):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, '<f4').astype(float); return x if ch == 1 else x.reshape(-1, ch)
+
+def around(x, a, b, fade):
+    """Make a held note go round without a seam: b is moved to where the wave lines up best with a, and the last stretch before b melts into
+    the stretch before a. Returns the note, a little past b, and where the loop starts and ends in seconds"""
+    a, b, f = int(a*SR), int(b*SR), int(fade*SR); one = x if x.ndim == 1 else x.mean(1); head = one[a-f:a]; best = (-2, b)
+    for e in range(b - int(SR*0.12), b + 1):
+        y = one[e-f:e:4]; r = (y*head[::4]).sum()/np.sqrt((y*y).sum()*(head[::4]**2).sum()); best = max(best, (r, e))
+    r, b = best; u = np.linspace(0, 1, f); w = 1/np.sqrt(u*u + (1-u)**2 + 2*u*(1-u)*max(r, 0)); u, w = (u, w) if x.ndim == 1 else (u[:, None], w[:, None])
+    y = x[:b].copy(); y[b-f:b] = (x[b-f:b]*(1-u) + x[a-f:a]*u)*w
+    return np.concatenate([y, x[a:a+int(SR*0.08)]]), [round(a/SR, 5), round(b/SR, 5)], r
+
+def accordion(folder):
+    for name, note in [('B3', 47), ('D4', 50), ('F#4', 54), ('A4', 57), ('C5', 60), ('E5', 64), ('G5', 67), ('B5', 71), ('D6', 74), ('G6', 79)]:
+        x = read(f'{folder}/Button Accordion HN {name}.flac'); x = x/abs(x).max(); x = x[start(x, 0.1):]; z = len(x)/SR
+        e = level(x, 120); x = x*np.minimum(2, (np.median(e)/e)**0.8); x, ends, r = around(x, 0.5, min(z - 0.12, 1.75), 0.22); print(' ', name, 'loop', ends, round(r, 2))
+        yield note, False, x*np.minimum(1, np.arange(len(x))/(SR*0.01)), None, ends
+
+def trumpet(folder):
+    """One player holding each note straight, at an even strength, so that one note can melt into the next. The app draws the tongue, slurs and shake"""
+    for name, note in [('F2', 53), ('A2', 57), ('C3', 60), ('D#3', 63), ('G3', 67), ('A#3', 70), ('D4', 74), ('F4', 77), ('A4', 81)]:
+        x = read(f'{folder}/sus/Sum_SHTrumpet_sus_{name}_v3_rr1.wav'); x = x/abs(x).max(); x = x[start(x, 0.06):][:int(SR*3.4)]
+        e = level(x, 90); x = x*np.minimum(2.5, (np.median(e)/e)**0.8); x = sosfilt(butter(2, 140, 'highpass', fs=SR, output='sos'), x); yield note, False, fades(x, 0.001, 0.3)
+
+def mandolin(folder):
+    """No free recording of a mandolin was found, so it is built the way one is strung: every note is two real steel strings side by side, a
+    few cents and a few thousandths of a second apart, from a small three-string strumstick. They are played back a fourth higher, which also
+    shrinks the body, with the click of a pick and a mandolin's quick fade"""
+    src = {55: 'Str1_Main_G2', 57: 'Str2_Main_A2', 59: 'Str2_Main_B2', 62: 'Str2_Main_D3', 64: 'Str3_Main_E3', 67: 'Str3_Main_G3', 69: 'Str3_Main_A3', 71: 'Str3_Main_B3', 74: 'Str3_Main_D4', 76: 'Str3_Main_E4', 78: 'Str3_Main_F#4', 81: 'Str3_Main_A4'}
+    for k, (base, name) in enumerate(src.items()):
+        a, b = [read(f'{folder}/Strumstick_Finger_{name}_{v}_rr1.wav') for v in ('vl3', 'vl2')]; a, b = [x[start(x, 0.1):][:int(SR*3.5)] for x in (a, b)]; a, b = a/abs(a).max(), b/abs(b).max()
+        for soft in (False, True):
+            wide = 5 + (k*3) % 4; x, y = shift(b if soft else a, 500), shift(a, 500 + wide); y = np.concatenate([np.zeros(int(SR*(0.004 + 0.002*(k % 3)))), y])*(0.55 if soft else 0.8)
+            n = min(len(x), len(y), int(SR*2)); x = x[:n] + y[:n]; s = np.arange(n)/SR
+            x = sosfilt(butter(2, 190, 'highpass', fs=SR, output='sos'), x); band = lambda lo, hi: sosfilt(butter(1, [lo, hi], 'bandpass', fs=SR, output='sos'), x)
+            x = x + 0.5*band(420, 650) + (0.5 if soft else 0.8)*band(1800, 4500) + 0.6*band(3500, 9000)*np.exp(-s/0.02)
+            x = np.tanh(2.6*x/abs(x).max())  # rounds off the sharpest picks
+            x = x*np.exp(-s/(0.95 if base < 70 else 0.6)); yield base + 5, soft, fades(x, 0.0008, 0.5)
+
+def more(squeeze, brass, strings, out):
+    pack(accordion(squeeze), 80, f'{out}/accordion.json')
+    pack(trumpet(brass), 72, f'{out}/trumpet.json'); pack(mandolin(strings), 72, f'{out}/mandolin.json')
+
+if __name__ == '__main__' and sys.argv[1] == 'more': more(*sys.argv[2:6])
+elif __name__ == '__main__':
     get, folder, guitar, keys, horn, out = soundfont(sys.argv[1]), *sys.argv[2:7]; os.makedirs(out, exist_ok=True)
     pack(piano(get), 112, f'{out}/piano.json'); pack(fiddle(folder), 96, f'{out}/fiddle.json')
     pack(strings(get), 112, f'{out}/strings.json'); pack(steel(guitar), 72, f'{out}/steel.json')
-    pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json'); pack(sax(horn), 64, f'{out}/sax.json')
+    sticks(get, f'{out}/sticks.json'); pack(honky(get), 72, f'{out}/honky.json'); pack(wurli(keys), 72, f'{out}/wurli.json'); pack(bells(get), 72, f'{out}/bells.json'); pack(sax(horn), 64, f'{out}/sax.json')
