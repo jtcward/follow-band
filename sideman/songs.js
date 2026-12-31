@@ -223,13 +223,13 @@ function progress(){
   const {p,n,bar}=x,plans=x.plans||run.plan,size=x.once?p.size:p.bars.length,again=run.rep&&songActive()&&!run.skip,next=again?p:plans[n+1],here=out1(p,bar);
   let say=again?'Repeats':next?'Next: '+titleOf(next.at):'Last section',soon=size-bar<=1&&!!next;
   if(here){const wait=p.enter-1-bar;
-    if(p.enter>1&&!silent(p)&&wait>0&&p.enter<=size){say=wait===1?'Band in next bar':'Band in '+wait+' bars';soon=wait<=2;}
-    else{const k=again?-1:plans.findIndex((y,i)=>i>n&&!silent(y)&&y.enter!==0);say=k<0?'No band':k===n+1&&!(plans[k].enter>1)&&size-bar===1?'Band in next bar':'Band in at '+titleOf(plans[k].at);soon=k===n+1&&size-bar<=2;}}
+    if(p.enter>1&&!silent(p)&&wait>0&&p.enter<=size){say=wait===1?'Band in 1 bar':'Band in '+wait+' bars';soon=wait<=2;}
+    else{const k=again?-1:plans.findIndex((y,i)=>i>n&&!silent(y)&&y.enter!==0);say=k<0?'No band':k===n+1&&!(plans[k].enter>1)&&size-bar===1?'Band in 1 bar':'Band in at '+titleOf(plans[k].at);soon=k===n+1&&size-bar<=2;}}
   // the chord to play now, as it is written on the sheet, and the next different one
   const all=(x.once?p.one:p.bars).flat(),row1=(x.once?p.one:p.bars)[bar],i1=x.slot>=0?x.slot:(x.once?p.one:p.bars).slice(0,bar).flat().length+Math.floor((x.k||0)*row1.length);
   const now=(all[i1]||row1[0]).name,then=([...all.slice(i1+1),...(next?next.bars.flat():[])].find(c=>c.name!==now)||{}).name||'';
   const key=[now,then,p.at,bar,x.part,size,say,p.enter,quiet()].join();if(key===drawn&&!box.hidden)return;drawn=key;box.hidden=false;
-  const [c,c2,b,s,e]=box.firstChild.children,row=box.lastChild;put2(b,titleOf(p.at));put2(s,(bar+1)+' of '+size);put2(e,say);put2(c,now);put2(c2,then?'then '+then:'');e.className=soon?'soon':'';
+  const [c,c2,b,s,e]=box.firstChild.children,row=box.lastChild;put2(b,titleOf(p.at));put2(s,(bar+1)+' of '+size);put2(e,say);put2(c,now);put2(c2,then?'\u203a '+then:'');e.className=(soon?'soon ':'')+(/^Band in \d/.test(say)?'band':'');
   while(row.children.length>size)row.lastChild.remove();while(row.children.length<size)row.append(el('u'));row.className=size>32?'many':'';
   [...row.children].forEach((u,i)=>{u.className=out1(p,i)?'rest':'';u.style.setProperty('--f',i<bar?'100%':i===bar?Math.round(x.part*100)+'%':'0%');});
   box.setAttribute('aria-valuemax',size);box.setAttribute('aria-valuenow',bar+1);box.setAttribute('aria-valuetext',titleOf(p.at)+', bar '+(bar+1)+' of '+size+'. '+say+'. Chord '+now+(then?', then '+then:''));
