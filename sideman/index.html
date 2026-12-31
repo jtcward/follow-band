@@ -691,7 +691,7 @@ function voice(kind,t,m,len,v){
   o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len+0.4);
 }
 // ---- Recorded keyboards, fiddle and strings, and a pedal steel made from electric guitar strings (sounds/*.json, made by tools/build_answers.py)
-const players={},fetching={},KEYS=['piano','honky','wurli','bells'],LATER=['honky','wurli','bells','sax'],GAIN={sax:0.17,piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.13,fiddle:0.1,strings:0.04};
+const players={},fetching={},KEYS=['piano','honky','wurli','bells'],LATER=['honky','wurli','bells','sax'],GAIN={sax:0.17,piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.16,fiddle:0.1,strings:0.04};
 async function loadPlayers(){
   const used=localStorage.getItem('sideman.songs')||''; // the newer instruments are only fetched when a song uses them, or when you pick one
   for(const k of new Set([$('lead').value,'piano','steel','fiddle','strings',...LATER.filter(k=>used.includes('"lead":"'+k+'"'))]))if(k)await loadPlayer(k);
@@ -710,9 +710,9 @@ async function getPlayer(k){
 // octave above blend it, the bar glides in slowly, and it all goes into a long dark reverb of its own (sky), so one note melts into the next.
 let sky=null;
 function heaven(){
-  if(sky)return sky;const sr=ctx.sampleRate,n=Math.floor(sr*4.2),ir=ctx.createBuffer(2,n,sr),pre=Math.floor(sr*0.045);sky=ctx.createGain();
-  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let a=0,b=0;for(let i=pre;i<n;i++){const s=(i-pre)/sr,k=0.42*Math.exp(-s*0.75)+0.05;a+=k*((Math.random()*2-1)-a);b+=k*(a-b);d[i]=b*(1-Math.exp(-s*14))*Math.exp(-s*1.55);}} // swells in, then fades and darkens for four seconds
-  const wash=ctx.createConvolver(),low=ctx.createBiquadFilter(),wet=ctx.createGain(),dry=ctx.createGain();wash.buffer=ir;low.type='highpass';low.frequency.value=260;wet.gain.value=1.2;dry.gain.value=0.62;
+  if(sky)return sky;const sr=ctx.sampleRate,n=Math.floor(sr*3),ir=ctx.createBuffer(2,n,sr),pre=Math.floor(sr*0.045);sky=ctx.createGain();
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let a=0,b=0;for(let i=pre;i<n;i++){const s=(i-pre)/sr,k=0.42*Math.exp(-s*0.75)+0.05;a+=k*((Math.random()*2-1)-a);b+=k*(a-b);d[i]=b*(1-Math.exp(-s*14))*Math.exp(-s*2.1);}} // swells in, then fades and darkens for three seconds
+  const wash=ctx.createConvolver(),low=ctx.createBiquadFilter(),wet=ctx.createGain(),dry=ctx.createGain();wash.buffer=ir;low.type='highpass';low.frequency.value=260;wet.gain.value=0.6;dry.gain.value=0.75;
   sky.connect(dry).connect(bus.lead);sky.connect(wash).connect(low).connect(wet).connect(bus.lead);return sky;
 }
 function glide(t,m,len,v,slide,from,out){
