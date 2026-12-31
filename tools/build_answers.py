@@ -5,12 +5,12 @@ Get the recordings:
   npm pack tonejs-instrument-violin tonejs-instrument-guitar-electric-wav, and unpack each in its own folder
   the Wurlitzer: https://github.com/sfzinstruments/GregSullivan.E-Pianos (download the zip and unpack it)
   the saxophone: https://github.com/GeoffreyPlitt/sunset-sax (the same way)
-  the "oo" singers: https://github.com/thepok/epic-choir, release v1.0, the A and T zips, unpacked into one folder
+  the "oo" singers: https://github.com/mblackman/vocalset-vowel-voicebanks, folder source/vocalset
   the accordion: https://github.com/freepats/button-accordion-HN
   the trumpets: https://github.com/sgossner/VSCO-2-CE, folder Brass/Trumpet
   the mandolin's strings: https://github.com/sgossner/VCSL, folder Chordophones/Composite Chordophones/Strumstick/Finger
 Run: python3 tools/build_answers.py ms/usr/share/sounds/sf2/MuseScore_General_Full.sf2 violin/package/wav guitar/package GregSullivan.E-Pianos-master sunset-sax-main sideman/sounds
-Then: python3 tools/build_answers.py more epic-choir button-accordion-HN VSCO-2-CE/Brass/Trumpet Strumstick/Finger sideman/sounds
+Then: python3 tools/build_answers.py more vocalset-vowel-voicebanks/source/vocalset button-accordion-HN VSCO-2-CE/Brass/Trumpet Strumstick/Finger sideman/sounds
 Needs numpy, scipy and ffmpeg. The pedal steel is made from the electric guitar's strings; the app adds the bends, slides and shake.
 """
 import base64, json, os, struct, subprocess, sys
@@ -168,13 +168,45 @@ def around(x, a, b, fade):
     y = x[:b].copy(); y[b-f:b] = (x[b-f:b]*(1-u) + x[a-f:a]*u)*w
     return np.concatenate([y, x[a:a+int(SR*0.08)]]), [round(a/SR, 5), round(b/SR, 5)], r
 
+def track(x, lo, hi):
+    """the pitch every 5 thousandths of a second, as the length of one wave in samples (0 where unsure)"""
+    out = []; w = int(3.2*SR/lo)
+    for k in range(0, len(x) - 2*w, SR//200):
+        y = x[k:k+2*w]; y = y - y.mean(); n = 2**int(np.ceil(np.log2(4*w))); a = np.fft.irfft(abs(np.fft.rfft(y*np.hanning(len(y)), n))**2); b = np.fft.irfft(abs(np.fft.rfft(np.hanning(len(y)), n))**2)
+        r = a[:w]/(b[:w] + 1e-9)/(a[0]/b[0] + 1e-12); s, e = int(SR/hi), int(SR/lo); q = s + int(np.argmax(r[s:e])); d = r[q-1] - 2*r[q] + r[q+1]
+        out.append(q + (r[q-1] - r[q+1])/(2*d) if r[q] > 0.85 and d < 0 else 0)
+    return np.array(out)
+
+def resing(x, base, note, seed):
+    """Moves one held voice to another note and keeps the shape of the mouth: every wave is lifted out whole and laid down again closer together
+    or further apart. The pitch is steadied to what a studio singer holds, with a slow drift left in"""
+    f = 440*2**((base - 69)/12); t = track(x, f*0.84, f*1.19); good = t[t > 0]; t = np.interp(np.arange(len(x)), np.nonzero(t)[0]*(SR//200) + int(3.2*SR/(f*0.84)), good)
+    low = sosfiltfilt(butter(2, f*1.4, 'lowpass', fs=SR, output='sos'), x); marks = [int(t[0]) + int(np.argmax(low[int(t[0]):int(2*t[0])]))]
+    while marks[-1] + 2.5*t[marks[-1]] < len(x):
+        p = t[marks[-1]]; a = marks[-1] + int(p*0.85); marks.append(a + int(np.argmax(low[a:marks[-1] + int(p*1.15) + 1])))
+    marks = np.array(marks); rnd = np.random.default_rng(seed); drift = np.interp(np.arange(len(x)), np.linspace(0, len(x), 14), rnd.normal(0, 4, 14))
+    out = np.zeros(len(x) + SR//10); at = float(marks[1]); gap = SR/(440*2**((note - 69)/12))
+    while at < marks[-2]:
+        m = marks[np.argmin(abs(marks - at))]; h = int(t[m]); own = 1200*np.log2(np.median(t)/t[m]); at += gap*2**(-(drift[int(at)] + 0.25*np.clip(own, -40, 40))/1200)
+        if m - h < 0 or m + h > len(x): continue
+        c = int(at); q = max(0, h - c); out[c-h+q:c+h] += (x[m-h:m+h]*np.hanning(2*h))[q:]
+    return out[int(marks[1]) + int(gap*2):int(marks[-2]) - int(gap*2)]
+
 def oohs(folder):
-    """Three to ten real singers on each note, holding "oo". Men up to F#4, women above"""
-    for part, name, note in [('T', 'D3', 50), ('T', 'Fs3', 54), ('T', 'As3', 58), ('T', 'D4', 62), ('T', 'Fs4', 66), ('A', 'As4', 70), ('A', 'D5', 74)]:
-        x = read(f'{folder}/samples/{part}/{part}_oo_mf_{name}.wav', 2); x = x/abs(x).max(); x = x[start(x, 0.08):]
-        e = level(x, 350); x = x*np.minimum(3, (np.median(e[:int(SR*5)])/e)**0.8)[:, None]  # singers come and go: keep the section even
-        x = sosfilt(butter(1, 5000, 'lowpass', fs=SR, output='sos'), x, axis=0); x, ends, r = around(x, 1.5, 5.2, 0.7); print(' ', name, 'loop', ends, round(r, 2))
-        yield note, False, x*np.minimum(1, np.arange(len(x))/(SR*0.03))[:, None], None, ends
+    """Two close-up voices for every note, as on a record where the singers double each part: no hall, no choir. Straight tones sung on "oo"
+    by the tenors and the countertenor of VocalSet, with a woman's voice doubling the top"""
+    m2, m7, m9, f8 = ('m2', 64.79), ('m7', 64.84), ('m9', 71.34), ('f8', 72.31)
+    plan = {57: (m7, m2), 60: (m7, m2), 63: (m7, m2), 66: (m9, m2), 69: (m9, m7), 72: (m9, f8), 75: (m9, f8)}
+    for note, pair in plan.items():
+        for take, (who, base) in zip('ab', pair):
+            x = read(f'{folder}/{who}_long_straight_u.wav'); x = x/abs(x).max(); e = level(x, 200); best = (0, 0)
+            for k in range(int(SR*0.8), max(int(SR*0.8) + 1, len(x) - int(SR*4.4)), SR//10):  # the stretch that is on the note, and steadiest
+                t = track(x[k:k+int(SR*4.2):], 440*2**((base - 69)/12)*0.84, 440*2**((base - 69)/12)*1.19); best = max(best, ((t > 0).mean() - 0.004*np.std(1200*np.log2(t[t > 0]/np.median(t[t > 0]))) if (t > 0).any() else 0, k))
+            y = resing(x[best[1]:best[1]+int(SR*4.2)], base, note, note*2 + (take == 'b'))
+            e = level(y, 120); y = y*np.minimum(4, np.median(e)/e)**0.85
+            y = sosfilt(butter(2, 170, 'highpass', fs=SR, output='sos'), y); y = y - 0.35*sosfiltfilt(butter(1, [230, 420], 'bandpass', fs=SR, output='sos'), y) + 0.9*sosfiltfilt(butter(1, [2200, 9000], 'bandpass', fs=SR, output='sos'), y)
+            y = y[:int(SR*3.7)]; z = len(y)/SR; y, ends, r = around(y, 0.75, z - 0.12, 0.1); print(' ', note, who, 'from', round(best[1]/SR, 1), 'loop', ends, round(r, 2))
+            yield note, False, y*np.minimum(1, np.arange(len(y))/(SR*0.004)), take, ends
 
 def accordion(folder):
     for name, note in [('B3', 47), ('D4', 50), ('F#4', 54), ('A4', 57), ('C5', 60), ('E5', 64), ('G5', 67), ('B5', 71), ('D6', 74), ('G6', 79)]:
@@ -183,12 +215,10 @@ def accordion(folder):
         yield note, False, x*np.minimum(1, np.arange(len(x))/(SR*0.01)), None, ends
 
 def trumpet(folder):
-    """One player: notes held with vibrato, held straight and strong, and short tongued ones (two takes of each)"""
-    for name, note in [('A2', 57), ('C3', 60), ('D#3', 63), ('G3', 67), ('A#3', 70), ('D4', 74), ('F4', 77), ('A4', 81)]:
-        for take, path, long in [('vib', f'susvib/Sum_SHTrumpet_susvib_{name}_v2_rr1', 3.0), ('strong', f'sus/Sum_SHTrumpet_sus_{name}_v3_rr1', 1.5),
-                                 ('short', f'stac/Sum_SHTrumpet_stac_{name}_v3_rr1', 0.5), ('short2', f'stac/Sum_SHTrumpet_stac_{name}_v3_rr2', 0.5)]:
-            x = read(f'{folder}/{path}.wav'); x = x/abs(x).max(); x = x[start(x, 0.06):][:int(SR*long)]
-            x = sosfilt(butter(2, 140, 'highpass', fs=SR, output='sos'), x); yield note, False, fades(x, 0.001, min(0.25, len(x)/SR*0.4)), take
+    """One player holding each note straight, at an even strength, so that one note can melt into the next. The app draws the tongue, slurs and shake"""
+    for name, note in [('F2', 53), ('A2', 57), ('C3', 60), ('D#3', 63), ('G3', 67), ('A#3', 70), ('D4', 74), ('F4', 77), ('A4', 81)]:
+        x = read(f'{folder}/sus/Sum_SHTrumpet_sus_{name}_v3_rr1.wav'); x = x/abs(x).max(); x = x[start(x, 0.06):][:int(SR*3.4)]
+        e = level(x, 90); x = x*np.minimum(2.5, (np.median(e)/e)**0.8); x = sosfilt(butter(2, 140, 'highpass', fs=SR, output='sos'), x); yield note, False, fades(x, 0.001, 0.3)
 
 def mandolin(folder):
     """No free recording of a mandolin was found, so it is built the way one is strung: every note is two real steel strings side by side, a
@@ -206,7 +236,7 @@ def mandolin(folder):
             x = x*np.exp(-s/(0.95 if base < 70 else 0.6)); yield base + 5, soft, fades(x, 0.0008, 0.5)
 
 def more(choir, squeeze, brass, strings, out):
-    pack(oohs(choir), 80, f'{out}/oohs.json'); pack(accordion(squeeze), 80, f'{out}/accordion.json')
+    pack(oohs(choir), 72, f'{out}/oohs.json'); pack(accordion(squeeze), 80, f'{out}/accordion.json')
     pack(trumpet(brass), 72, f'{out}/trumpet.json'); pack(mandolin(strings), 72, f'{out}/mandolin.json')
 
 if __name__ == '__main__' and sys.argv[1] == 'more': more(*sys.argv[2:7])

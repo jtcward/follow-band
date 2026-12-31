@@ -280,7 +280,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label><b>Load kit file</b> (optional: the app already has its drums and bass)<input type="file" id="f_kit"></label>
 <p id="status">Built-in recordings load after you turn the pedal on.</p>
 <label><b>Load many files at once</b> (named kick, snare, hat, rim, conga, cowbell, bass_A1, piano_C4, steel_C4, fiddle_C4, strings_C4)<input type="file" multiple accept="audio/*,.wav" id="f_all"></label>
-<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). The honky-tonk piano is made from that piano, the soft bell keys from its tine piano and marimba, and the drumsticks in the count in from there too (MIT). Wurlitzer: EP200 recorded by Greg Sullivan (CC BY 3.0), shortened, levelled and warmed up. Saxophone: Sunset Sax by Geoffrey Plitt, made from Weresax by Karoryfer Samples (public domain). Fiddle: tonejs-instruments (CC BY 3.0). Background oohs: made from epic-choir by thepok, itself made from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (both CC BY 4.0), evened out and looped. Accordion: FreePats, recorded by Jeff Stauffer (public domain). Trumpets: VSCO 2 Community Edition by Versilian Studios (public domain). The mandolin is made from the strumstick in Versilian's community library (public domain). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
+<p>Load one clean, single note per instrument and set which note it is. Piano and strings: MuseScore General soundfont (public domain and CC0 recordings). The honky-tonk piano is made from that piano, the soft bell keys from its tine piano and marimba, and the drumsticks in the count in from there too (MIT). Wurlitzer: EP200 recorded by Greg Sullivan (CC BY 3.0), shortened, levelled and warmed up. Saxophone: Sunset Sax by Geoffrey Plitt, made from Weresax by Karoryfer Samples (public domain). Fiddle: tonejs-instruments (CC BY 3.0). Background oohs: made from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), moved to other notes, evened out and looped. Accordion: FreePats, recorded by Jeff Stauffer (public domain). Trumpets: VSCO 2 Community Edition by Versilian Studios (public domain). The mandolin is made from the strumstick in Versilian's community library (public domain). The pedal steel is made from tonejs-instruments' electric guitar (CC BY 3.0). Spare sounds: FluidR3_GM soundfont (CC BY 3.0) and the Tone.js drum kit. Real drums: AVL Drumkits by Glen MacArthur (CC BY-SA 3.0), trimmed and levelled.</p>
 <label>Kick<input type="file" accept="audio/*,.wav" id="f_kick"></label>
 <label>Snare<input type="file" accept="audio/*,.wav" id="f_snare"></label>
 <label>Hi-hat / shaker<input type="file" accept="audio/*,.wav" id="f_hat"></label>
@@ -504,7 +504,7 @@ function mixer(){
   const hall=ctx.createConvolver(),hn=Math.floor(sr*1.9),hr=ctx.createBuffer(2,hn,sr);
   for(let c=0;c<2;c++){const d=hr.getChannelData(c);let low=0;for(let i=Math.floor(sr*0.022);i<hn;i++){const x=i/hn;low+=(0.6-0.5*x)*((Math.random()*2-1)-low);d[i]=low*Math.pow(1-x,3.2);}}
   hall.buffer=hr;const cut=ctx.createBiquadFilter();cut.type='highpass';cut.frequency.value=300;hall.connect(cut).connect(lim);
-  for(const [k,v] of [['lead',0.3],['pad',0.25],['organ',0.3],['oohs',0.75],['accordion',0.28]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);}
+  for(const [k,v] of [['lead',0.3],['pad',0.25],['organ',0.3],['oohs',0.2],['accordion',0.28]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);}
   rotor();
   const slap=ctx.createDelay(1),back=ctx.createGain(),toSlap=ctx.createGain();slap.delayTime.value=0.31;back.gain.value=0.22;toSlap.gain.value=0;echo=toSlap;wobble=ctx.createGain();const lfo=ctx.createOscillator(),deep=ctx.createGain();lfo.frequency.value=5.6;deep.gain.value=0.2;lfo.connect(deep).connect(wobble.gain);wobble.connect(bus.lead);lfo.start(); // the Wurlitzer's own tremolo
   bus.lead.connect(toSlap).connect(slap).connect(back).connect(slap);slap.connect(lim); // the steel's echo
@@ -709,7 +709,7 @@ function voice(kind,t,m,len,v){
   o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len+0.4);
 }
 // ---- Recorded keyboards, fiddle and strings, and a pedal steel made from electric guitar strings (sounds/*.json, made by tools/build_answers.py)
-const players={},fetching={},KEYS=['piano','honky','wurli','bells','mandolin'],LATER=['honky','wurli','bells','sax','mandolin','trumpet'],LAYERS=['organ','oohs','swells','accordion'],SUNG=['oohs','accordion'],GAIN={mandolin:0.055,trumpet:0.185,sax:0.17,piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.16,fiddle:0.1,strings:0.04};
+const players={},fetching={},KEYS=['piano','honky','wurli','bells','mandolin'],LATER=['honky','wurli','bells','sax','mandolin','trumpet'],LAYERS=['organ','oohs','swells','accordion'],SUNG=['oohs','accordion'],GAIN={mandolin:0.055,trumpet:0.16,sax:0.17,piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.16,fiddle:0.1,strings:0.04};
 async function loadPlayers(){
   const used=localStorage.getItem('sideman.songs')||''; // the newer instruments are only fetched when a song uses them, or when you pick one
   for(const k of new Set([$('lead').value,'piano','steel','fiddle','strings',...LATER.filter(k=>used.includes('"lead":"'+k+'"')),...SUNG.filter(k=>$(k).checked||used.includes('"'+k+'":true'))]))if(k)await loadPlayer(k);
@@ -748,20 +748,21 @@ function glide(t,m,len,v,slide,from,out,soft=false){
     n.connect(a).connect(q).connect(f);n.start(t,y.at+0.05+(side>0?0.06:0));n.stop(t+whole+0.02);last=n;}
   last.onended=()=>z.disconnect();return soft?z:null;
 }
-// The trumpets: real tongued notes for the short ones, a strong take for the loud ones, and a take with vibrato for the ones that are held.
-// second is the other player: a little behind, a hair off in pitch, and standing on the other side.
+// The trumpets. Each player blows one long breath through the phrase: a slurred note grows out of the one before it, sliding quickly from its
+// pitch while that one fades underneath, and a tongued note only dips the sound for a moment. from is the note before, slurred into this one.
+// how.tongue: said again on the same breath. second is the other player: a hair behind and off in pitch, and standing on the other side.
 function blare(t,m,len,v,how,from,out,second){
-  const R=Math.random,joined=from&&Math.abs(from-m)<=5,tongued=!joined&&(how.short||len<0.2),take=tongued?(second?'short2':'short'):len<0.7&&v>0.7?'strong':'vib';
-  const x=players.trumpet.filter(x=>x.take===take).reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),rate=Math.pow(2,(m-x.m+(second?0.05:-0.02)+(R()-0.5)*0.05)/12),skip=joined?0.08:0;
-  if(tongued)len=Math.min(len,0.2);if(second)t+=0.008+R()*0.012;
-  const whole=Math.min(len+0.09,(x.buf.duration-x.at-skip)/rate/1.03-0.02),N=Math.max(8,Math.ceil(whole*100)),dt=whole/(N-1),pitch=new Float32Array(N),loud=new Float32Array(N),tone=new Float32Array(N),ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
-  for(let k=0;k<N;k++){const s=k*dt;
-    pitch[k]=rate*Math.pow(2,(joined?(from-m)*100*(1-ease(s/0.03)):tongued?0:-28*(1-ease(s/0.05)))/1200);
-    // a held note is struck, drops back, then grows and is let go
-    const e=(joined?0.7+0.3*ease(s/0.04):ease(s/0.008))*(len>0.6?0.95-0.28*ease((s-0.05)/0.15)+0.3*ease((s-0.25)/(len*0.5))-0.4*ease((s/len-0.7)/0.3):1)*(1-ease((s-whole+0.09)/0.085));
-    loud[k]=e;tone[k]=1500+6500*Math.pow(v*Math.min(1,e),1.5);}
-  loud[N-1]=0;const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),z=ctx.createGain(),p=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();if(p.pan)p.pan.value=second?0.3:-0.25;
-  f.type='lowpass';f.Q.value=0.3;g.gain.value=0;z.gain.value=GAIN.trumpet*Math.pow(v,1.2)*(second?0.95:1)/x.rms*(tongued?0.5:1);n.buffer=x.buf;n.playbackRate.setValueCurveAtTime(pitch,t,whole);f.frequency.setValueCurveAtTime(tone,t,whole);g.gain.setValueCurveAtTime(loud,t,whole);
+  const R=Math.random,list=players.trumpet,near=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),x=second?list.filter(y=>y!==near).reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a):near; // two different recordings, never the same one twice
+  const slur=!!from,go=slur?0.05:how.tongue?0.03:0.045,skip=slur||how.tongue?0.3+R()*0.25:0,rate=Math.pow(2,(m-x.m+(second?0.045:-0.02)+(R()-0.5)*0.03)/12);if(second)t+=0.006+R()*0.006;
+  const out2=0.07,whole=Math.min(len+out2,(x.buf.duration-x.at-skip)/rate/1.03-0.02),N=Math.max(12,Math.ceil(whole*160)),dt=whole/(N-1),pitch=new Float32Array(N),loud=new Float32Array(N),tone=new Float32Array(N),ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+  const held=len>0.5,late=Math.max(0.25,len*0.35),speed=4.9+R()*0.5,ph=R()*0.6;let drift=0,aim=0;
+  for(let k=0;k<N;k++){const s=k*dt;if(k%24===0)aim=(R()-0.5)*9;drift+=(aim-drift)*0.06;
+    const vib=held?ease((s-late)/0.4)*Math.sin(2*Math.PI*speed*(s-late)+ph):0;
+    pitch[k]=rate*Math.pow(2,((slur?(from-m)*100*(1-ease(s/0.045)):how.tongue?0:-22*(1-ease(s/0.06)))+drift+vib*11)/1200);
+    const e=(slur?Math.sin(Math.PI/2*ease(s/go)):ease(s/go))*(held?0.9+0.14*ease((s-0.1)/(len*0.45))-0.34*ease((s/len-0.6)/0.4):1)*(1+vib*0.06)*Math.cos(Math.PI/2*ease((s-whole+out2)/out2));
+    loud[k]=e;tone[k]=1300+5200*Math.pow(v*Math.min(1,e),1.4);}
+  loud[N-1]=0;const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),z=ctx.createGain(),p=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();if(p.pan)p.pan.value=second?0.28:-0.22;
+  f.type='lowpass';f.Q.value=0.3;g.gain.value=0;z.gain.value=GAIN.trumpet*Math.pow(v,1.1)*(second?0.85:1)/x.rms;n.buffer=x.buf;n.playbackRate.setValueCurveAtTime(pitch,t,whole);f.frequency.setValueCurveAtTime(tone,t,whole);g.gain.setValueCurveAtTime(loud,t,whole);
   n.connect(f).connect(g).connect(z).connect(p).connect(out);n.onended=()=>p.disconnect();n.start(t,x.at+skip);n.stop(t+whole+0.01);return null;
 }
 // The saxophone. A held recording alone sounds like a machine, so everything a player does to a note is drawn by hand, 125 points a second:
@@ -800,7 +801,7 @@ function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0,how=null){
   t=Math.max(t,ctx.currentTime);if(samples[kind]){sample(kind,t,m,len,v,out);return null;}
   if(kind==='steel'&&players.steel)return glide(t,m,len,v,slide,from,out);
   if(kind==='sax'&&players.sax)return horn(t,m,len,v,how||{slide},from,out);
-  if(kind==='trumpet'&&players.trumpet)return blare(t,m,len,v,how||{},from,out,!how);
+  if(kind==='trumpet'&&players.trumpet)return blare(t,m,len,v,how||{},from,out,!!(how&&how.second));
   const all=players[kind],key=KEYS.includes(kind);if(!all){voice(key?'piano':kind==='sax'||kind==='trumpet'?'fiddle':kind,t,m,len,v*(key?0.2:kind==='strings'?0.035:0.1));return null;}
   const list=all.some(x=>x.soft)?all.filter(x=>!!x.soft===v<0.75):all,near=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),x=how&&how.up?list.filter(y=>y!==near).reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a):near,n=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.pow(2,(m-x.m)/12);
   n.buffer=x.buf;const r=n.playbackRate,fiddle=kind==='fiddle',joined=from&&Math.abs(from-m)<=4;
@@ -838,21 +839,40 @@ function organTo(t,notes){ // hold exactly these notes from now on: the ones alr
     g.gain.setValueAtTime(0,t);g.gain.setTargetAtTime(m<55?0.06:0.051,t,held.size?0.05:0.14);g.connect(organIn);o[0].onended=()=>g.disconnect();held.set(m,{g,o});
   }
 }
-// ---- The other held layers. The oohs and the accordion hold their notes until the chord changes, like the organ, on recordings that go round
-// without a seam; each new chord starts a little softer and grows. The steel swells in once per chord, and slides from the last one.
+// ---- The other held layers. The accordion holds its notes until the chord changes, like the organ, on recordings that go round
+// without a seam; each new chord starts a little softer and grows. The oohs have their own singers (croon). The steel swells in once per chord, and slides from the last one.
 const sung={};let swell=null;
+// Background singers, as on a 70s record: three close parts, each sung twice and spread left and right. When the chord changes every singer
+// leans from their own note to the next one, a hair apart from the others, instead of starting again.
+function croon(l,t,c){
+  const now=l.held,next=c?Answer.harmony(c,l.m):null;l.c=c;l.m=next;
+  if(c){const b=l.breath.gain;b.cancelScheduledValues(t);b.setTargetAtTime(0.84,t,0.03);b.setTargetAtTime(1,t+0.12,0.16);}
+  for(let part=0;part<3;part++)for(const take of ['a','b']){
+    const key=part+take,was=now.get(key),m=next&&next[part];if(was&&was.m===m)continue;
+    const at=t+Math.random()*0.028+(take==='b'?0.012:0),slide=0.085+Math.random()*0.03,near=was&&m&&Math.abs(m-was.m)<=7;
+    if(was){now.delete(key);const p=was.g.gain;if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(at);else p.cancelScheduledValues(at);p.setTargetAtTime(0,at,m?0.035:0.09);was.n.stop(at+0.8);
+      if(near){const r=was.n.playbackRate;r.cancelScheduledValues(at);r.setValueAtTime(was.rate,at);r.exponentialRampToValueAtTime(was.rate*Math.pow(2,(m-was.m)/12),at+slide);}}
+    if(!m)continue;
+    const x=players.oohs.filter(x=>x.take===take).reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),n=ctx.createBufferSource(),g=ctx.createGain(),p=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
+    const off=(take==='a'?-3:4)+(Math.random()-0.5)*4,rate=Math.pow(2,(m-x.m+off/100)/12),r=n.playbackRate;if(p.pan)p.pan.value=(take==='a'?-1:1)*[0.25,0.6,0.42][part];
+    n.buffer=x.buf;n.loop=true;n.loopStart=x.at+x.loop[0];n.loopEnd=x.at+x.loop[1];
+    r.setValueAtTime(rate*Math.pow(2,near?(was.m-m)/12:-0.7/12),at);r.exponentialRampToValueAtTime(rate,at+(near?slide:0.11)); // without a note to come from, scoop up into it
+    g.gain.setValueAtTime(0,t);g.gain.setTargetAtTime(0.062*[1,0.9,1][part]/x.rms,at,near?0.035:0.055);n.connect(g).connect(p).connect(l.breath);n.onended=()=>p.disconnect();n.start(at,x.at+0.05+Math.random()*0.5);now.set(key,{m,g,n,rate});
+  }
+}
 function singTo(k,t,c){
-  const l=sung[k]||(sung[k]={held:new Map(),c:null,m:null,breath:null}),voice=k==='oohs',up=voice?0.13:0.035,down=voice?0.16:0.045;
+  const l=sung[k]||(sung[k]={held:new Map(),c:null,m:null,breath:null}),voice=k==='oohs',up=0.035,down=0.045;
   if(!l.breath){l.breath=ctx.createGain();l.breath.connect(bus[k]);}
   if(c&&(!players[k]||l.c&&Answer.same(l.c,c)))return;
+  if(voice){croon(l,t,c);return;}
   const all=c&&Answer.drone(c,l.m),notes=all&&all.slice(1); // the bass guitar has the root
   for(const [m,x] of l.held)if(!notes||!notes.includes(m)){l.held.delete(m);const p=x.g.gain;if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);else p.cancelScheduledValues(t);p.setTargetAtTime(0,t,down);x.n.stop(t+down*8);}
   l.c=c;l.m=all;if(!notes)return;
-  const b=l.breath.gain;b.cancelScheduledValues(t);b.setTargetAtTime(voice?0.72:0.8,t,0.06);b.setTargetAtTime(1,t+0.2,voice?0.5:0.35);
+  const b=l.breath.gain;b.cancelScheduledValues(t);b.setTargetAtTime(0.8,t,0.06);b.setTargetAtTime(1,t+0.2,0.35);
   for(const m of notes)if(!l.held.has(m)){
-    const g=ctx.createGain(),x=players[k].reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),at=t+(voice?Math.random()*0.035:0),n=ctx.createBufferSource();
-    n.buffer=x.buf;n.playbackRate.value=Math.pow(2,(m-x.m)/12);n.loop=true;n.loopStart=x.at+x.loop[0];n.loopEnd=x.at+x.loop[1];n.connect(g);n.start(at,x.at+(voice?0.12:0));
-    g.gain.setValueAtTime(0,t);g.gain.setTargetAtTime((voice?0.07:0.058)/x.rms,at,up);g.connect(l.breath);n.onended=()=>g.disconnect();l.held.set(m,{g,n});
+    const g=ctx.createGain(),x=players[k].reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),at=t,n=ctx.createBufferSource();
+    n.buffer=x.buf;n.playbackRate.value=Math.pow(2,(m-x.m)/12);n.loop=true;n.loopStart=x.at+x.loop[0];n.loopEnd=x.at+x.loop[1];n.connect(g);n.start(at,x.at);
+    g.gain.setValueAtTime(0,t);g.gain.setTargetAtTime(0.058/x.rms,at,up);g.connect(l.breath);n.onended=()=>g.disconnect();l.held.set(m,{g,n});
   }
 }
 function swellTo(t,c,left,six){
@@ -907,10 +927,15 @@ function extras(t,i,len,six){
       answerNote(kind,when,m,gap*1.1,s,0,bus.lead,0,up);if(pair)answerNote(kind,when+0.004,pair,gap*1.1,s*0.85,0,bus.lead,0,up);}
     return;
   }
+  if(kind==='trumpet'){ // two players, each carrying their own line on one breath
+    const on=x.i<=me.till,after=me.notes.find(n=>n.i>x.i),cut=after&&after.i<=x.i+n&&(after.short||after.m===m)?0.045:0,when=t+0.008+gauss()*0.003;
+    for(const [y,was,second] of [[m,me.was,false],[pair,me.low,true]])if(y){const tongue=on&&was&&(x.short||was===y);answerNote(kind,when,y,six*n-cut,second?x.v*0.92:x.v,0,bus.lead,on&&!tongue?was||0:0,{tongue,second});}
+    me.was=m;me.low=pair;me.till=x.i+n;return;
+  }
   if(keys&&x.slide&&m===x.m){answerNote(kind,at-0.01,m-x.slide,0.05,x.v*0.7);answerNote(kind,at+0.05,m,time-0.05,x.v);}
   else{
     // a fiddler takes two or three notes on one bow; a steel player slides the bar between nearby notes
-    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='sax'?me.bow<3&&!x.slide&&!x.grit:kind==='trumpet'?me.bow<1&&!x.short&&x.n<4:kind==='steel'&&Math.abs(me.was-m)<=4&&!x.slide);me.bow=join?me.bow+1:0;
+    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='sax'?me.bow<3&&!x.slide&&!x.grit:kind==='steel'&&Math.abs(me.was-m)<=4&&!x.slide);me.bow=join?me.bow+1:0;
     answerNote(kind,at,m,time,x.v,join?0:x.slide,bus.lead,join?me.was:0,x);me.was=m;me.till=x.i+n;
   }
   if(x.full&&pair){const low=Answer.under(pair,c);if(low)answerNote(kind,at+0.002,low,time,x.v*0.62);}

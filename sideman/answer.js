@@ -168,6 +168,7 @@ function blow(o){
       if(next){const d=Math.abs(next.m-x.m);score-=d>9?2.5:d>5?0.5:d===0&&!brass?0.5:0;}
     }
     if(!ok)continue;
+    if(brass)for(let k=1;k<notes.length;k++)score-=Math.max(0,Math.abs(notes[k].m-notes[k-1].m)-4)*0.35; // smooth lines, few leaps
     score-=Math.abs(m-P.mid)*0.05+(cells.length-new Set(cells).size)*0.6;if(notes.length<3)score-=1.2;if(notes.length>8)score-=0.8;if(cells.some(k=>['lean','sigh','sob','blue'].includes(k)))score+=0.6;
     const w=Math.max(...notes.map(x=>x.m))-Math.min(...notes.map(x=>x.m));if(w<4)score-=1;
     if(score>top){top=score;best={notes,cells};}
@@ -205,5 +206,14 @@ function drone(c,prev){
   }
   return [low,...best];
 }
-return {phrase,hold,drone,snap,fits,same,tones,scale,under,PLAYERS};
+// background singers: three parts, close together, high enough to sit above the band. Each singer moves as little as possible
+function harmony(c,prev){
+  const t=tones(c),up=t.length>3?t.slice(1):t;let best=null,top=1e9;
+  for(let a=57;a<=67;a++)for(let b=a+3;b<=a+6;b++)for(let d=b+3;d<=Math.min(75,b+6);d++){
+    const got=[a,b,d];if(!up.every(p=>got.some(m=>m%12===p)))continue;
+    const cost=(prev?got.reduce((s,m,k)=>s+Math.abs(m-prev[k]),0):0)+Math.abs(d-70)*(prev?0.25:1);if(cost<top){top=cost;best=got;}
+  }
+  return best;
+}
+return {phrase,hold,drone,harmony,snap,fits,same,tones,scale,under,PLAYERS};
 });
