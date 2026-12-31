@@ -141,7 +141,7 @@ function drawWords(){
 function refit(){
   if(page!=='words'||!sheet||!sheet.els||fits()===sheet.wide)return;
   const at=shownAt,sung=voiceAt;drawLines();showPractice();showTempos();if(at){shownAt=at;const b=slotEl(at);if(b)b.classList.add('on');if(sung<0)sheet.els[at.line].classList.add('on');}
-  if(sung>=0)sheet.els[lyric[sung].item].classList.add('on');const on=box1();if(on)$('wBox').scrollTop=Math.max(0,on.offsetTop-$('wBox').clientHeight*0.28);
+  if(sung>=0&&led())only(sheet.els[lyric[sung].item]);const on=box1();if(on)$('wBox').scrollTop=Math.max(0,on.offsetTop-$('wBox').clientHeight*0.28);
 }
 const box1=()=>document.querySelector('#wIn .ln.on');addEventListener('resize',()=>{refit();if(page==='take'&&job)drawTake();});
 function lineEl(it,wide){
@@ -175,14 +175,17 @@ function drawLines(){
 }
 function nextSong(){const l=listed(),i=l.indexOf(song);return i>=0?l[i+1]:null;}
 const slotEl=s=>{const it=sheet.items[s.line];return s.i>=0&&it.els?it.els[s.i]:null;};
-function light1(s,quiet){
-  if(mode()==='voice'&&singer&&singer.line()>=0&&!quiet){ // your voice moves the sheet; the band only lights its chord
-    if(shownAt){const b=slotEl(shownAt);if(b)b.classList.remove('on');}shownAt=s;const b=s&&slotEl(s);if(b)b.classList.add('on');return;}
-  if(shownAt===s)return;
-  if(shownAt){sheet.els[shownAt.line].classList.remove('on');const b=slotEl(shownAt);if(b)b.classList.remove('on');}
-  const line=!s||!shownAt||s.line!==shownAt.line;shownAt=s;if(!s)return;
-  const e=sheet.els[s.line],b=slotEl(s);e.classList.add('on');if(b)b.classList.add('on');
-  if(line)bring(e);
+const only=e=>{for(const x of sheet.els)if(x!==e)x.classList.remove('on');if(e)e.classList.add('on');}; // one line is lit at a time
+// Who moves the words when they follow your voice: you do, once it has heard you or you tapped a line. But when the band is playing out loud
+// the words keep going with it, and your voice leads only for a few seconds after each new line it hears. A microphone full of band can't stop them.
+const led=()=>mode()==='voice'&&!!singer&&singer.line()>=0&&(quiet()||performance.now()-sungAt<6000);
+function light1(s){
+  if(shownAt!==s){if(shownAt){const b=slotEl(shownAt);if(b)b.classList.remove('on');}const b=s&&slotEl(s);if(b)b.classList.add('on');}
+  shownAt=s;if(led())return; // your voice has the line; the band only lights its chord
+  if(!s){only(null);return;}
+  const e=sheet.els[s.line];if(e.classList.contains('on')&&!sheet.els.some(x=>x!==e&&x.classList.contains('on')))return;
+  only(e);bring(e);
+  if(playing&&mode()==='voice'&&!quiet()){let n=-1;lyric.forEach((l,k)=>{if(l.item<=s.line)n=k;});singer.goTo(n-1);voiceAt=-1;} // listen for you from here
 }
 function bring(e){if(page==='words'&&performance.now()-touched>3000){const w=$('wBox');w.scrollTo({top:Math.max(0,e.offsetTop-w.clientHeight*0.28),behavior:'smooth'});}}
 // ---- The band plays the sheet: which written chord is sounding
@@ -192,7 +195,7 @@ function where(plan){ // for each chord of the part as the band plays it, the sl
   plan.sheet=sheet;return plan.map=ChordSheet.match(plan.one.flat().map(c=>c.name),sec?sec.slots:[]).map(i=>i<0?null:sec.slots[i]);
 }
 function mark(plan,bar,at){
-  if(!sheet||sheet!==read(song))return;const b=bar%plan.size,i=plan.one.slice(0,b).reduce((n,x)=>n+x.length,0)+at,s=where(plan)[i];if(s)light1(s);
+  if(!sheet||sheet!==read(song)||run.cue)return;const b=bar%plan.size,i=plan.one.slice(0,b).reduce((n,x)=>n+x.length,0)+at,s=where(plan)[i];if(s)light1(s);
 }
 // ---- The band follows you: the sheet moves on when you strum the next written chord
 const track={k:-1,trail:[],ear:[],was:''};
@@ -215,7 +218,7 @@ function strummed(id){
 // ---- Tapping a line: the song goes there, or starts there
 function startAt(line,node){
   const it=sheet.items[line],i=node?it.els.indexOf(node.firstChild):-1;
-  if(mode()==='voice'&&singer){const n=lyric.findIndex(l=>l.item>=line);if(n>=0){singer.goTo(n);voiceAt=-1;sang(n,true);}}
+  if(mode()==='voice'&&singer){const n=lyric.findIndex(l=>l.item>=line);if(n>=0){singer.goTo(n);sungAt=0;voiceAt=-1;if(quiet())sang(n,true);}}
   let sec=it.sec;if(sec<0||!sheet.sections[sec].slots.length)return;
   const slots=sheet.sections[sec].slots;let s=slots.find(x=>x.line===line&&(x.i===i||(i<0&&true)));if(!s)s=[...slots].reverse().find(x=>x.line<line)||slots[0];
   go(sec,s);
@@ -268,7 +271,7 @@ function tick(){
   else if(playing&&!song.on)a={armed:'Get ready to record',rec:'Recording your loop',closing:'Loop ready'}[loop.state]||(m==='scroll'?'Scrolling':(track.k<0?'Listening for ':'Next: ')+nx().slots[0].name);
   else a=!ctx||!stream?'Press START to turn the pedal on':m==='band'?'Press START and the band plays this':m==='guitar'?'Press START, then play. The sheet follows your chords':'Press START to scroll';
   if(live&&run.plan[run.sec])b=run.plan[run.sec].name+' '+(run.bar%run.plan[run.sec].size+1)+'/'+run.plan[run.sec].size;
-  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:bandOn()?'Tap play. The band plays, and the words follow you':'Tap play and start singing',band:bandOn()?'Tap play and the band plays this':'Tap play and the sheet moves in time',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
+  if(!training){if(!playing&&performance.now()>=noteTill)a={voice:bandOn()?'Tap play. The band plays, and the words move with it and with you':'Tap play and start singing',band:bandOn()?'Tap play and the band plays this':'Tap play and the sheet moves in time',guitar:'Tap play, then strum',scroll:'Tap play to scroll'}[m];a=a.replace('Press START','Tap play');put1('lvSay',a);put1('lvSec',nowSec());}
   put1('wSay',a);put1('wBar',b||Math.round(bpmNow())+' BPM');put1('wSave',isSaved()?'Saved':'Save band');
   const go=m==='scroll'&&playing;if(go!==!!roll){roll=go;rollAt=performance.now();if(roll)requestAnimationFrame(rolling);}
 }
@@ -295,15 +298,14 @@ for(const t of ['touchstart','wheel'])$('wBox').addEventListener(t,()=>touched=p
 $('loop').addEventListener('click',()=>{if(page==='words'&&songActive()&&mode()!=='voice')say('Record loops on the pedal: go back and open Loop.');});
 // ---- Your voice moves the sheet. The phone's own speech recognition can't share the microphone with the app on an iPhone,
 // so while it listens the guitar input is closed, and it is opened again afterwards. It hears whichever input the phone gives it.
-let singer=null,lyric=[],heardWords='',rec=null,wantVoice=false,listening=false,voiceAt=-1,quietSince=0,fails=0;
+let singer=null,lyric=[],heardWords='',rec=null,wantVoice=false,listening=false,voiceAt=-1,sungAt=0,quietSince=0,fails=0;
 function makeSinger(){
   lyric=[];let gap=false;sheet.items.forEach((it,n)=>{if(it.t==='tab'||(it.t==='line'&&!it.words.trim()))gap=true;if(it.t==='line'&&VoiceFollow.singable(it.words)){lyric.push({raw:it.words,sec:Math.max(0,it.sec),gap,item:n});gap=false;}});
-  singer=VoiceFollow.follow(lyric);voiceAt=-1;heardWords='';
+  singer=VoiceFollow.follow(lyric);voiceAt=-1;sungAt=0;heardWords='';
 }
 function sang(n,byHand){
-  if(n<0||n===voiceAt)return;const was=voiceAt;voiceAt=n;
-  if(was>=0)sheet.els[lyric[was].item].classList.remove('on');if(shownAt)sheet.els[shownAt.line].classList.remove('on');
-  const e=sheet.els[lyric[n].item];e.classList.add('on');bring(e);
+  if(n<0||n===voiceAt)return;voiceAt=n;
+  const e=sheet.els[lyric[n].item];only(e);bring(e);
   if(byHand||!songActive()||!playing||!shownAt||practice!==null)return;
   // the band is somewhere else in the song: bring it to where you are. By now you are about half way through the line.
   const at=[...lyric].reverse().findIndex(l=>l.item<=shownAt.line),bandAt=at<0?-1:lyric.length-1-at;if(Math.abs(bandAt-n)<2)return;
@@ -311,7 +313,7 @@ function sang(n,byHand){
   cue={q,s:mine[Math.ceil((mine.length-1)/2)]};const x=place();cue=null;if(x)run.cue=x;
 }
 function hearing(text){
-  quietSince=performance.now();fails=0;heardWords=text.trim().split(/\s+/).slice(-5).join(' ');if(singer&&lyric.length)sang(singer.hear(text));
+  quietSince=performance.now();fails=0;heardWords=text.trim().split(/\s+/).slice(-5).join(' ');if(singer&&lyric.length){const was=singer.line(),n=singer.hear(text);if(n!==was){sungAt=performance.now();sang(n);}}
 }
 function voiceStart(){
   if(!SR){say('This browser cannot follow a voice. Try Safari.');song.follow='';noVoice=true;tools();return;}
@@ -329,7 +331,7 @@ function voiceStop(){
 }
 // listening runs only while the sheet is showing and set to follow a voice
 function voiceCheck(){const on=page==='words'&&wantsVoice()&&(training||playing)&&!document.hidden;if(on&&!wantVoice)voiceStart();else if(!on)voiceStop();}
-setInterval(()=>{if(listening&&playing&&performance.now()-quietSince>15000){quietSince=performance.now();say('Not hearing any words. Is your vocal mic in input 1 and turned up?');}},2000);
+setInterval(()=>{if(listening&&playing&&quiet()&&performance.now()-quietSince>15000){quietSince=performance.now();say('Not hearing any words. Is your vocal mic in input 1 and turned up?');}},2000);
 // ---- Tempo: tap it on a part's heading, or with the TAP switch for the part that is playing or picked
 let taps1={q:-1,t:[]};
 const partAt=q=>song.parts.find(p=>p.id===(song.seq[q]||{}).id);
@@ -697,10 +699,10 @@ window.Songs={ask,keepSound,soundPage,soundText,written,takePage,hush:quiet,wait
   // the Song button goes to the open song, and from there to the list
   tab(){show(['words','song','paste','set'].includes(page)||!lib.songs.includes(song)?'set':'words');},
   shown(to){if(snd&&to!=='sound'){if(playing)toggle();snd=null;if(songTempo())beAt(songTempo());}if(job&&to!=='take'){setTempo(job.was);job=null;sheet=null;}page=to;side();topBar();if(to!=='words')roll=0;if(to==='set'){sync();drawSet();}else if(to==='sets'){sync();drawSets();}else if(to==='home'){sync();drawHome();}else if(to==='song')fields();else if(to==='sound')drawSound();else if(to==='words'){if(!sheet||sheet!==read(song)||!sheet.els)drawWords();else{makeTrail();showPractice();tools();}awake();}voiceCheck();liveBar();$('lvPop').hidden=true;if(to==='words')setTimeout(refit);},
-  starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;light1(null);},
+  starting(){if(!sheet&&lib.songs.includes(song))drawWords();if(ramp)setSpeed(0.7);const x=place();if(x)Object.assign(run,x);if(run.plan[run.sec])tempoFor(run.plan[run.sec]);cue=null;touched=0;sungAt=0;light1(null);},
   // the part has come round again
   again(){if(singer&&practice!==null&&run.rep){const n=lyric.findIndex(l=>seqOf(sheet.items[l.item].sec)===practice);if(n>=0){singer.goTo(n-1);voiceAt=-1;}}if(ramp&&run.rep&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.05)*100)/100));later(next,()=>say(speed<1?'Faster: '+Math.round(speed*100)+'%':'Full speed'));}},
-  stopped(){side();track.was='';if(singer&&practice===null){singer.goTo(-1);voiceAt=-1;}if(!song.on)track.k=-1;tools();}};
+  stopped(){side();track.was='';sungAt=0;if(singer&&practice===null){singer.goTo(-1);voiceAt=-1;}if(!song.on)track.k=-1;tools();}};
 const mineBefore=!!localStorage.getItem('sideman.song'),nowId=get(NOW);sync();setId=get('sideman.setId')||'';
 const open0=lib.songs.find(s=>s.id===nowId);if(open0)openSong(open0,null);else if(mineBefore)Songs.keep();show('home');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
