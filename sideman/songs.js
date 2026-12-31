@@ -439,12 +439,25 @@ function sang(n,byHand){
 function hearing(text){
   quietSince=performance.now();fails=0;heardWords=text.trim().split(/\s+/).slice(-5).join(' ');if(singer&&lyric.length){const was=singer.line(),n=singer.hear(text);if(n!==was){sungAt=performance.now();sang(n);}}
 }
+// Taking the microphone holds up the phone's sound for up to a second, and everything played after that stays late by as much. So the sound
+// is paused while the voice starts, and the count in begins once both are running.
+let settled1=false,readying=false;
+const nap=ms=>new Promise(z=>setTimeout(z,ms));
+async function getReady(){
+  if(!SR||!wantsVoice()||wantVoice||document.hidden)return true;
+  readying=true;settled1=false;say('Getting ready to listen');liveBar();
+  try{await Promise.race([ctx.suspend(),nap(600)]);voiceCheck();
+    for(const end=performance.now()+3000;performance.now()<end&&readying&&wantVoice&&!settled1;)await nap(40);
+    for(let k=0;k<4&&ctx.state!=='running';k++)await Promise.race([ctx.resume().catch(()=>{}),nap(600)]);
+  }catch(e){}
+  const go=readying&&page==='words';readying=false;if(note==='Getting ready to listen')noteTill=0;if(!go)voiceCheck();return go;
+}
 function voiceStart(){
   if(!SR){say('This browser cannot follow a voice. Try Safari.');song.follow='';noVoice=true;tools();return;}
   wantVoice=true;quietSince=performance.now();if(stream)stream.getTracks().forEach(t=>t.stop());
   const mine=rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
   rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';hearing(t);};
-  rec.onstart=()=>{if(rec===mine)listening=true;};
+  rec.onstart=()=>{if(rec===mine){listening=true;setTimeout(()=>{if(rec===mine)settled1=true;},800);}};rec.onaudiostart=()=>{if(rec===mine)setTimeout(()=>{if(rec===mine)settled1=true;},300);};
   rec.onerror=e=>{if(rec!==mine)return;if(/not-allowed|service/.test(e.error)){say('The phone did not allow voice. Turn on Dictation in Settings, and allow the microphone here.');voiceStop();if(song.follow==='voice')song.follow='';noVoice=true;tools();}else if(e.error!=='no-speech')fails++;};
   rec.onend=()=>{if(rec!==mine)return;listening=false;if(wantVoice)setTimeout(()=>{if(wantVoice&&rec===mine)voiceStart();},fails>3?3000:200);};
   try{rec.start();}catch(e){fails++;listening=false;setTimeout(()=>{if(wantVoice&&rec===mine)voiceStart();},1500);}
@@ -454,7 +467,7 @@ function voiceStop(){
   if(ctx&&stream)setTimeout(()=>{if(!wantVoice)open($('dev').value).catch(()=>say('The guitar input did not come back. Reload the page.'));},300);
 }
 // listening runs only while the sheet is showing and set to follow a voice
-function voiceCheck(){const on=page==='words'&&wantsVoice()&&(training||playing)&&!document.hidden;if(on&&!wantVoice)voiceStart();else if(!on)voiceStop();}
+function voiceCheck(){const on=page==='words'&&wantsVoice()&&(training||playing||readying)&&!document.hidden;if(on&&!wantVoice)voiceStart();else if(!on)voiceStop();}
 setInterval(()=>{if(listening&&playing&&quiet()&&performance.now()-quietSince>15000){quietSince=performance.now();say('Not hearing any words. Is your vocal mic in input 1 and turned up?');}},2000);
 // ---- Tempo: tap it on a part's heading, or with the TAP switch for the part that is playing or picked
 let taps1={q:-1,t:[]};
@@ -776,7 +789,7 @@ function unlock(){if(pedalBox.contains('locked')){pedalBox.remove('locked');live
 function wake(){clearTimeout(calm);pedalBox.remove('calm');if(isLive()&&playing)calm=setTimeout(()=>{if(!isLive()||!playing)return;if(!$('lvPop').hidden)return wake();pedalBox.add('calm');},4000);}
 function liveBar(){
   bandBar();
-  const l=listed(),i=l.indexOf(song);$('lvPlay').innerHTML=playing?ICON.stop:ICON.play;$('lvPlay').setAttribute('aria-label',playing?'Stop':'Start');
+  const l=listed(),i=l.indexOf(song);$('lvPlay').innerHTML=playing||readying?ICON.stop:ICON.play;$('lvPlay').setAttribute('aria-label',playing||readying?'Stop':'Start');
   $('lvMode').hidden=$('lvPrev').hidden=$('lvEdit').hidden=playing;$('lvLock').hidden=!playing;const shut=pedalBox.contains('locked');$('lvLock').innerHTML=shut?ICON.lock:ICON.open;$('lvLock').setAttribute('aria-label',shut?'Unlock the screen':'Lock the screen');
   $('lvPrev').disabled=i<1;$('lvNext').disabled=i<0||i>=l.length-1;$('lvOn').classList.toggle('on',playing);$('lvTitle').textContent=song.title||'My song';$('lvCapo').textContent=capoText(song);$('lvPos').textContent=setNow()&&i>=0&&inSet().includes(song)?(i+1)+' / '+l.length:'';if(playing)$('lvPop').hidden=true;wake();
 }
@@ -810,9 +823,11 @@ $('lvHome').onclick=()=>show(listPage());$('lvEdit').onclick=()=>{Songs.keep();p
 const step1=d=>{const l=listed(),s=l[l.indexOf(song)+d];if(s)openSong(s);};$('lvPrev').onclick=()=>step1(-1);$('lvNext').onclick=()=>step1(1);
 $('lvLock').onclick=()=>{pedalBox.toggle('locked');liveBar();};
 $('lvPlay').onclick=async()=>{
+  if(readying){readying=false;liveBar();return;} // tapped again while getting ready: never mind
   if(!ctx||!stream){say('Turning on the sound');await $('on').onclick();if(!stream){say('Could not open the microphone. Allow it for this page and try again.');return;}}
   if(!playing)keepSound(); // the song keeps the sound you play it with
   if(!playing)await(ready||(ready=loadTakes())); // the loops have to be there before the song is laid out
+  if(!playing&&!quiet()&&!await getReady())return;
   toggle();ran=playing;voiceCheck();liveBar();
 };
 document.addEventListener('pointerdown',e=>{if(!isLive())return;woke=pedalBox.contains('calm');wake();const p=$('lvPop');if(!p.hidden&&!p.contains(e.target)&&!$('lvMode').contains(e.target)&&!$('lvSec').contains(e.target))p.hidden=true;},true);

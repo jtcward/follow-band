@@ -58,6 +58,7 @@ i svg{width:.816em;height:1em;display:block;fill:currentColor;filter:drop-shadow
 .page button.sel,.page button.armed{background:var(--lit)!important;border-color:var(--lit)!important;color:var(--ink)!important}.page button:disabled{opacity:.4}
 #live button{flex:1}
 .item{display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:10px;padding:0 8px;border-bottom:1px solid #1b1f25;font-size:17px;text-align:left}.item small{font-size:14px;color:var(--dim);text-align:right}
+#late{display:flex;align-items:center;gap:8px}#late b{min-width:58px;text-align:center;color:var(--lit)}#late button{min-width:44px;font-size:20px}
 .item.sel{background:var(--lit);color:var(--ink);font-weight:700}.item.sel small{color:var(--ink)}
 label.item{padding:0 2px}.item select{max-width:62%;height:44px;border:0;background:none;appearance:none;-webkit-appearance:none;text-align:right;text-align-last:right;color:var(--lit);font-weight:700;padding:0 2px}.item select option{color:#000}
 input[type=checkbox]{appearance:none;-webkit-appearance:none;margin:0;width:52px;height:28px;flex:none;border-radius:5px;border:1px solid var(--line);background:var(--key);display:grid;place-items:center;cursor:pointer}
@@ -274,6 +275,8 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
 <p>Natural keeps the sound of your own amp, or an acoustic. The amp settings are for an electric plugged straight in.</p>
 <label class="item">Audio device<select id="dev"><option>Turn on first</option></select></label>
+<div class="item" style="padding:0 2px">Sound comes late by<span id="late"><button id="lateLess" aria-label="Less delay">−</button><b id="lateNow" role="status">Off</b><button id="lateMore" aria-label="More delay">+</button></span></div>
+<p>If the words and the progress bar change before you hear the band, raise this until they match. Bluetooth speakers often need it.</p>
 <label class="item">My guitar is on<select id="side"><option value="1">Input 2</option><option value="0">Input 1</option><option value="auto">Whichever is louder</option></select></label>
 <label class="item">Noise gate<input id="gate" type="range" min="0.002" max="0.08" step="0.002" value="0.006" class="bar"></label><p id="inTxt">Raise the gate if the band reacts to noise. Lower it if soft playing is missed.</p>
 <button class="item" id="teach">Teach the bass your taste<small>Open</small></button>
@@ -1180,7 +1183,7 @@ function countIn(){
 // the count in as a musician says it: 1 2 3 4, in time with the clicks. 0 when nothing is being counted in
 function counting(){
   if(!ctx||!playing||!(loop.state==='armed'||songActive()))return 0;
-  const left=loop.target-Math.max(loop.first||0,ctx.currentTime-(ctx.outputLatency||0)),per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();
+  const left=loop.target-Math.max(loop.first||0,ctx.currentTime-behind()),per=beatLen()*15/bpmNow(),meter=P[$('feel').value].n/beatLen();
   return left<=0?0:meter-(Math.ceil(left/per-0.001)-1)%meter;
 }
 let counted=0;
@@ -1411,27 +1414,33 @@ function songBar(t){
   run.six=sec.take?sec.take.six||15/sec.take.bpm:0;
   run.short=sec.take&&sec.take.steps&&run.bar%sec.take.bars===sec.take.bars-1?sec.take.steps%sec.take.len:0; // the last bar of a loop can be cut short
   if(run.bar===sec.bars.length-1&&!run.rep&&run.plan[run.sec+1]&&!run.rest&&!resting(run.plan[run.sec+1],0)&&run.plan[run.sec+1].bars[0][0].root!==null)filling=true; // fill into the next part
-  showSong();return true;
+  if(!run.seen)showSong();return true; // after the first bar the screen moves when the bar is heard
 }
-function showSong(step16=0,len=16){
+function showSong(){
+  const seen=run.seen||{sec:run.sec,bar:run.bar,i:0,len:16},step16=seen.i,len=seen.len; // what is being heard, which can be a moment behind what is being played
   const on=songActive()&&playing&&run.plan.length>0;
   $('songTop').hidden=$('upNext').hidden=$('live').hidden=!on;
   $('rep').className=run.rep?'armed':'';$('skip').className=run.skip?'armed':'';
   if(!on)return;
-  const sec=run.plan[run.sec]||run.plan[0],bars=sec.bars,at=Math.floor(step16*(run.cur||bars[0]).length/len),now=(run.cur||bars[0])[at];
+  const sec=run.plan[seen.sec]||run.plan[0],bars=sec.bars,cur=bars[seen.bar]||bars[0],at=Math.floor(step16*cur.length/len),now=cur[at];
   // the next chord that is different from this one, looking ahead through the sequence
-  const ahead=[...(run.cur||bars[0]).slice(at+1),...bars.slice(run.bar+1).flat()];
-  const after=run.rep&&!run.skip?sec:run.plan[run.sec+1];
+  const ahead=[...cur.slice(at+1),...bars.slice(seen.bar+1).flat()];
+  const after=run.rep&&!run.skip?sec:run.plan[seen.sec+1];
   if(after)ahead.push(...after.bars.flat());
-  if(window.Songs)Songs.mark(sec,run.bar,at);
-  if(run.skip)ahead.splice(0,ahead.length,...(run.plan[run.sec+1]?run.plan[run.sec+1].bars.flat():[]));
+  if(window.Songs)Songs.mark(sec,seen.bar,at);
+  if(run.skip)ahead.splice(0,ahead.length,...(run.plan[seen.sec+1]?run.plan[seen.sec+1].bars.flat():[]));
   const nx=ahead.find(c=>c.name!==now.name);
-  $('partNow').textContent=sec.name;$('barNow').textContent='bar '+(run.bar+1)+' of '+bars.length;
+  $('partNow').textContent=sec.name;$('barNow').textContent='bar '+(seen.bar+1)+' of '+bars.length;
   lcd($('note'),now.name);lcd($('nextChord'),nx?nx.name:'--');
-  $('nextPart').textContent=run.rep&&!run.skip?'repeating':run.plan[run.sec+1]?'then '+run.plan[run.sec+1].name:'then end';
+  $('nextPart').textContent=run.rep&&!run.skip?'repeating':run.plan[seen.sec+1]?'then '+run.plan[seen.sec+1].name:'then end';
 }
 // screen changes are timed to the sound, not to when the note was scheduled
-const later=(t,fn)=>setTimeout(fn,Math.max(0,(t-ctx.currentTime)*1000));
+const later=(t,fn)=>setTimeout(fn,Math.max(0,(t-ctx.currentTime+behind())*1000));
+// how long the sound takes to come out: what the phone says, and what you add in Setup when it still comes late (Bluetooth, for one)
+let lateBy=0;try{lateBy=Math.min(2,Math.max(0,+localStorage.getItem('sideman.late')||0));}catch(e){}
+const behind=()=>(ctx.outputLatency||0)+lateBy;
+function setLate(v){lateBy=Math.min(2,Math.max(0,Math.round(v*20)/20));try{localStorage.setItem('sideman.late',lateBy);}catch(e){}$('lateNow').textContent=lateBy?lateBy.toFixed(2)+' s':'Off';}
+$('lateLess').onclick=()=>setLate(lateBy-0.05);$('lateMore').onclick=()=>setLate(lateBy+0.05);setLate(lateBy);
 function pressSkip(){if(songActive()&&playing){run.skip=!run.skip;showSong();}}
 function pressRep(){if(songActive()&&playing){run.rep=!run.rep;showSong();}}
 
@@ -1811,7 +1820,7 @@ function schedule(){
       if(loop.swap&&step%p.n===0){swapLoop(next);six=loop.six;}
     }
     const len=p.n,i=step%len;
-    let back=false;if(songActive()){const c=run.cur[Math.floor(i*run.cur.length/len)];root=c.root;type=c.root===null?'':c.type;back=!!run.nc&&c.root!==null;run.nc=c.root===null;if(back&&i===0)crashDue=true;const at={sec:run.sec,bar:run.bar,i,len,beat:beatLen()};later(next,()=>{if(playing){if(run.sec===at.sec&&run.bar===at.bar)showSong(i,len);if(i%2===0)Songs.beat(at);}});}
+    let back=false;if(songActive()){const c=run.cur[Math.floor(i*run.cur.length/len)];root=c.root;type=c.root===null?'':c.type;back=!!run.nc&&c.root!==null;run.nc=c.root===null;if(back&&i===0)crashDue=true;const at={sec:run.sec,bar:run.bar,i,len,beat:beatLen()};const go=run.go;later(next,()=>{if(playing&&run.go===go){run.seen=at;showSong();if(i%2===0)Songs.beat(at);}});}
     if(step%len===0){filling=fillReq||(songActive()&&filling);fillReq=false;}
     if(i===0){
       barNo++;fillPat=null;expect=null;
@@ -1881,7 +1890,7 @@ function endSong(t){
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
 function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();hushLayers(ctx.currentTime);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(ctx.currentTime);g.gain.setTargetAtTime(0,ctx.currentTime,0.12);}padNow=solo=null;if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){run.rest=run.nc=false;if(loopIn){loopIn.gain.cancelScheduledValues(0);loopIn.gain.value=1;}step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];solo=padNow=soloBeat=null;soloEnd=0;next=startBeat();
-    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
+    if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=run.seen=null;run.go=(run.go||0)+1;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
       if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
       const lead=page==='sound'?0:countLead();next=ctx.currentTime+0.1+lead;loop.target=next;clickIn(next,lead);showSong();}
   }else showSong();}
