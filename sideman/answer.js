@@ -22,14 +22,14 @@ const snap=(m,c)=>near(m,x=>fits(x,c));
 
 // range, then the rhythms one beat can have (in 16ths): plain ones, and quicker ones for slower songs.
 // pair: how often a note gets a second one under it. slip: how often a major third is crushed into from the note below.
-// end: how many beats the last note lasts. roll: how often it is shaken against its second note. full: the last note is a whole chord.
+// thin: how often a note is left out. end: how many beats the last note lasts. roll: how often it is shaken against its second note. full: the last note is a whole chord.
 const PLAYERS={
   piano:{low:62,high:84,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,1,2],[0,2,3]],six:[[0,2,4],[0,4],[0,2]],pair:0.35,slip:0.6,end:2},
   honky:{low:62,high:88,mid:76,beat:[[0,2],[0,2],[0,1,2],[0,2,3]],quick:[[0,1,2,3],[0,1,2],[0,2,3]],six:[[0,2,4],[0,2,4],[0,2,3,4]],pair:0.65,slip:0.85,end:2,roll:0.22},
   wurli:{low:57,high:76,mid:67,beat:[[0,3],[0],[0,2],[0,3]],quick:[[0,3],[0,1,3]],six:[[0,4],[0,2,4],[0]],pair:0.6,slip:0.3,end:2,full:true},
   bells:{low:67,high:88,mid:77,beat:[[0],[0,2],[0]],quick:[[0,2],[0]],six:[[0],[0,4],[0,2,4]],pair:0.45,slip:0,end:3},
   sax:{low:57,high:81,mid:71,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:0,end:3.5},
-  steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9},
+  steel:{low:62,high:81,mid:71,beat:[[0],[0,2],[0]],quick:[[0,3]],six:[[0],[0,4]],pair:0.9,end:3.8,thin:0.45},
   fiddle:{low:62,high:83,mid:72,beat:[[0,2],[0,2],[0,3],[0]],quick:[[0,2,3],[0,1,2,3],[0,1,2]],six:[[0,2,4],[0,4],[0,2,3,4]],pair:0.6}};
 // o: kind, chords (one per 16th, from where the phrase starts), next (the chord after them, or null), key (0 to 11 or null),
 // beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
@@ -46,6 +46,7 @@ function phrase(o){
     if(!rhythm){rhythm=[];for(let b=0;b<n;b+=beat){
       const cell=pick(beat===6?P.six:quick&&rnd()<0.35?P.quick:P.beat),rest=b===0&&n>beat&&rnd()<0.3;
       for(const x of cell)if(b+x<n&&!(rest&&x<beat/2))rhythm.push(b+x);}
+      if(P.thin)rhythm=rhythm.filter((x,k)=>!k||rnd()>P.thin); // leaves room for the notes to bloom
       if(o.next)rhythm.push(n);
       else{const at=n-beat;rhythm=rhythm.filter(x=>x<=at);if(!rhythm.includes(at))rhythm.push(at);}} // nothing known ahead: come to rest inside the bar
     const N=rhythm.length,gap=k=>(k+1<N?rhythm[k+1]:rhythm[k]+beat*2)-rhythm[k];

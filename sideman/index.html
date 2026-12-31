@@ -706,6 +706,28 @@ async function getPlayer(k){
       return {m:x.m,soft:x.soft,take:x.take,rms:x.rms,buf,at:Math.max(0,at/buf.sampleRate-0.002)};}));
   }catch(e){} // the simple synth sound stands in
 }
+// The pedal steel: no pick, only the note blooming out of the volume pedal. A quieter copy a few cents up, off to the side, and a faint one an
+// octave above blend it, the bar glides in slowly, and it all goes into a long dark reverb of its own (sky), so one note melts into the next.
+let sky=null;
+function heaven(){
+  if(sky)return sky;const sr=ctx.sampleRate,n=Math.floor(sr*4.2),ir=ctx.createBuffer(2,n,sr),pre=Math.floor(sr*0.045);sky=ctx.createGain();
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let a=0,b=0;for(let i=pre;i<n;i++){const s=(i-pre)/sr,k=0.42*Math.exp(-s*0.75)+0.05;a+=k*((Math.random()*2-1)-a);b+=k*(a-b);d[i]=b*(1-Math.exp(-s*14))*Math.exp(-s*1.55);}} // swells in, then fades and darkens for four seconds
+  const wash=ctx.createConvolver(),low=ctx.createBiquadFilter(),wet=ctx.createGain(),dry=ctx.createGain();wash.buffer=ir;low.type='highpass';low.frequency.value=260;wet.gain.value=1.2;dry.gain.value=0.62;
+  sky.connect(dry).connect(bus.lead);sky.connect(wash).connect(low).connect(wet).connect(bus.lead);return sky;
+}
+function glide(t,m,len,v,slide,from,out){
+  const R=Math.random,joined=from&&Math.abs(from-m)<=5,x=players.steel.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+  const ring=0.65,at=x=>players.steel.reduce((a,b)=>Math.abs(b.m-x)<Math.abs(a.m-x)?b:a),whole=Math.min(len+ring,(x.buf.duration-x.at-0.35)/Math.pow(2,(m-x.m)/12)/1.02),N=Math.ceil(whole*80),dt=whole/(N-1),bloom=joined?0.09:Math.min(0.42,0.1+len*0.24),under=joined?(from-m)*100:slide?-slide*100:-14,bar=joined?0.16:Math.min(0.34,0.1+len*0.25),shake=bloom+0.25,to=out===bus.lead?heaven():out;
+  const loud=new Float32Array(N),tone=new Float32Array(N),bend=new Float32Array(N),rate=4.7+R()*0.5;
+  for(let k=0;k<N;k++){const s=k*dt,e=(joined?0.35+0.65*ease(s/bloom):ease(s/bloom))*(1-0.22*ease((s-len*0.6)/(len*0.4+0.01)))*(1-ease((s-whole+ring)/ring));
+    loud[k]=e;tone[k]=700+2700*e*Math.min(1,v+0.15);bend[k]=under*(1-ease((s-(joined?0:bloom*0.35))/bar))+ease((s-shake)/0.6)*11*Math.sin(2*Math.PI*rate*s);}
+  const g=ctx.createGain(),f=ctx.createBiquadFilter(),z=ctx.createGain();f.type='lowpass';f.Q.value=0.3;g.gain.value=0;z.gain.value=GAIN.steel*Math.pow(v,1.2)/x.rms;loud[N-1]=0;g.gain.setValueCurveAtTime(loud,t,whole);f.frequency.setValueCurveAtTime(tone,t,whole);f.connect(g).connect(z).connect(to);
+  let last=null;for(const [up,off,amt,side] of [[0,-1,0.95,-0.15],[0,7,0.3,0.6],[12,2,0.1,-0.5]]){
+    const y=up?at(m+up):x,n=ctx.createBufferSource(),a=ctx.createGain(),q=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain(),base=Math.pow(2,(m+up-y.m+off/100)/12),room=(y.buf.duration-y.at-0.2)/base/1.02;
+    n.buffer=y.buf;if(q.pan)q.pan.value=side;a.gain.setValueAtTime(amt,t);if(room<whole)a.gain.setTargetAtTime(0,t+Math.max(0.1,room-0.7),0.16);n.playbackRate.setValueCurveAtTime(bend.map(c=>base*Math.pow(2,c/1200)),t,whole);
+    n.connect(a).connect(q).connect(f);n.start(t,y.at+0.05+(side>0?0.06:0));n.stop(t+whole+0.02);last=n;}
+  last.onended=()=>z.disconnect();return null;
+}
 // The saxophone. A held recording alone sounds like a machine, so everything a player does to a note is drawn by hand, 125 points a second:
 // how the pitch finds the note, wanders and shakes, how hard the breath pushes, and how the tone opens up when it does.
 function horn(t,m,len,v,how,from,out){
@@ -740,17 +762,16 @@ function horn(t,m,len,v,how,from,out){
 // is joined to it: the fiddle stays on the same bow, the steel moves its bar. Returns its volume, to let go early.
 function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0,how=null){
   t=Math.max(t,ctx.currentTime);if(samples[kind]){sample(kind,t,m,len,v,out);return null;}
+  if(kind==='steel'&&players.steel)return glide(t,m,len,v,slide,from,out);
   if(kind==='sax'&&players.sax)return horn(t,m,len,v,how||{slide},from,out);
   const all=players[kind],key=KEYS.includes(kind);if(!all){voice(key?'piano':kind==='sax'?'fiddle':kind,t,m,len,v*(key?0.2:kind==='strings'?0.035:0.1));return null;}
   const list=all.some(x=>x.soft)?all.filter(x=>!!x.soft===v<0.75):all,x=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),n=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.pow(2,(m-x.m)/12);
-  n.buffer=x.buf;const r=n.playbackRate,steel=kind==='steel',fiddle=kind==='fiddle',joined=from&&Math.abs(from-m)<=(steel?5:4);
-  const low=joined?rate*Math.pow(2,(from-m)/12):rate*Math.pow(2,-slide/12),wait=joined?0:steel?Math.min(0.13,len*0.25):0.03,go=joined?(steel?0.1:0.035):steel?Math.min(0.2,len*0.35):0.09;
+  n.buffer=x.buf;const r=n.playbackRate,fiddle=kind==='fiddle',joined=from&&Math.abs(from-m)<=4;
+  const low=joined?rate*Math.pow(2,(from-m)/12):rate*Math.pow(2,-slide/12),wait=joined?0:0.03,go=joined?0.035:0.09;
   r.setValueAtTime(low,t);if(low!==rate){r.setValueAtTime(low,t+wait);r.exponentialRampToValueAtTime(rate,t+wait+go);}
-  if(steel&&len>0.5){const l=ctx.createOscillator(),d=ctx.createGain(),on=t+Math.max(0.3,wait+go+0.05);l.frequency.value=5.6;d.gain.setValueAtTime(0,on);d.gain.linearRampToValueAtTime(rate*0.0085,on+0.35);l.connect(d).connect(r);l.start(on);l.stop(t+len+1.6);} // the bar shakes once the note has settled
-  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise=key?0.002:{steel:0.03,fiddle:joined?0.03:0.02,strings:0.25}[kind],fall={piano:0.09,honky:0.09,wurli:0.08,bells:0.3,steel:0.2,fiddle:0.045,strings:0.22}[kind],a=g.gain;
+  const amp=GAIN[kind]*Math.pow(v,1.3)/x.rms,rise=key?0.002:{fiddle:joined?0.03:0.02,strings:0.25}[kind],fall={piano:0.09,honky:0.09,wurli:0.08,bells:0.3,fiddle:0.045,strings:0.22}[kind],a=g.gain;
   a.setValueAtTime(0,t);
-  if(steel){a.linearRampToValueAtTime(amp*(joined?0.8:0.5),t+rise);a.linearRampToValueAtTime(amp,t+Math.min(0.16,rise+len*0.4));} // the foot swells the volume just after the pick
-  else if(fiddle&&len>0.45){a.linearRampToValueAtTime(amp*0.85,t+rise);a.linearRampToValueAtTime(amp*1.1,t+len*0.45);a.linearRampToValueAtTime(amp*0.7,t+len);} // the bow leans in, then eases off
+  if(fiddle&&len>0.45){a.linearRampToValueAtTime(amp*0.85,t+rise);a.linearRampToValueAtTime(amp*1.1,t+len*0.45);a.linearRampToValueAtTime(amp*0.7,t+len);} // the bow leans in, then eases off
   else a.linearRampToValueAtTime(amp,t+rise);
   a.setTargetAtTime(0,t+Math.max(rise,len),fall);
   n.connect(g).connect(kind==='wurli'&&out===bus.lead?wobble:out);n.onended=()=>g.disconnect();n.start(t,x.at+(fiddle?(joined?0.32:0.05):0));n.stop(t+len+fall*7);return g;
@@ -765,7 +786,7 @@ function extras(t,i,len,six){
     const m=Answer.hold(c,padNow&&padNow.m);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,0.14);}
     padNow={c,m,g:m.map(n=>answerNote('strings',t,n,six*(len-i)+0.1,1,0,bus.pad))};
   }
-  const kind=$('lead').value;if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.16:kind==='bells'?0.09:kind==='sax'?0.1:0,t,0.05);if(!kind){solo=null;return;}
+  const kind=$('lead').value;if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.07:kind==='bells'?0.09:kind==='sax'?0.1:0,t,0.05);if(!kind){solo=null;return;}
   const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*(kind==='honky'||kind==='sax'&&six<0.16?3:2)),bars=loop.chart.length/len;
   const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
   if(i===from&&mine&&is&&!lesson&&!($('when').value==='pause'&&ctx.currentTime-strum<six*5)){
@@ -794,7 +815,7 @@ function extras(t,i,len,six){
   if(keys&&x.slide&&m===x.m){answerNote(kind,at-0.01,m-x.slide,0.05,x.v*0.7);answerNote(kind,at+0.05,m,time-0.05,x.v);}
   else{
     // a fiddler takes two or three notes on one bow; a steel player slides the bar between nearby notes
-    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='sax'?me.bow<3&&!x.slide&&!x.grit:kind==='steel'&&Math.abs(me.was-m)<=2&&!x.slide);me.bow=join?me.bow+1:0;
+    const next=x.i<=me.till&&me.was!==m,join=next&&(kind==='fiddle'?me.bow<2:kind==='sax'?me.bow<3&&!x.slide&&!x.grit:kind==='steel'&&Math.abs(me.was-m)<=4&&!x.slide);me.bow=join?me.bow+1:0;
     answerNote(kind,at,m,time,x.v,join?0:x.slide,bus.lead,join?me.was:0,x);me.was=m;me.till=x.i+n;
   }
   if(x.full&&pair){const low=Answer.under(pair,c);if(low)answerNote(kind,at+0.002,low,time,x.v*0.62);}
