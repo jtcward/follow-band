@@ -108,7 +108,7 @@ function openSong(s,to='words'){
   if(!s.parts||!s.seq)build(s);save();store();
   if(ctx)ready=loadTakes();
   const st=s.mix?null:knownStyle(s)||(s.genre?styleFor(s.genre):null);
-  if(!again)$('vInt').value='0.5';unlockSounds(s);
+  if(!again){$('vInt').value='0.5';$('feelTime').value='';}unlockSounds(s);
   if(again){} // the song that is already open keeps what the knobs say
   else if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{apply(home||fresh);if(st)$('feel').value=st;} // a song with nothing saved doesn't inherit the last song's setup
   const bpm=s.bpm||s.tempo||read(s).bpm;if(bpm)setTempo(bpm);else if(st&&!again)setTempo(P[st].bpm); // a starting point until you tap the tempo in
@@ -522,17 +522,19 @@ $('tkPer').onchange=e=>{song.per=+e.target.value;build(song);sheet=null;save();s
 // leaving in the middle throws the recording away; one that is being saved is kept
 function leaveTake(){if(recPart&&loop.state!=='off'&&playing)toggle();if(!recPart)show('song');}
 // ---- The band's sound for the whole song, and for each part where it should differ
+const TIMES=[['','Normal'],['half','Half time'],['double','Double time']],TIME_IS={half:'The snare lands half as often. Your BPM, bars and chords stay the same.',double:'The snare lands twice as often. Your BPM, bars and chords stay the same.'};
+const evenBar=m=>!!P[m.feel]&&P[m.feel].n!==12||/6\/8/.test(m.feel),timeText=m=>evenBar(m)&&m.feelTime?', '+(m.feelTime==='half'?'half time':'double time'):'';
 let snd=null; // {part, or null for the whole song}
 const VOLS=[['vInt','Intensity'],['vDrums','Drums'],['vBass','Bass'],['vLoop','Your loop'],['vLead','Answer'],['vPad','Strings']],num=(id,v)=>Math.round(v/+$(id).max*10);
 // what the knobs say now is the song's sound
 function keepSound(){if(playing)return;song.mix=setup();save();}
 const soundOf=part=>({...(song.mix||setup()),...(part&&part.mix||{})});
 const bpmOf=part=>part&&takes[part.id]?takes[part.id].bpm:part&&part.bpm||songTempo()||Math.round(bpmNow());
-function soundText(part){const m=soundOf(part),t=takes[part.id];return (part.mix&&Object.keys(part.mix).length?'Own sound: ':'The song\'s sound: ')+styleParts(m.feel)[0]+', '+Math.round(bpmOf(part))+' BPM'+(t?' | '+t.bars+'-bar loop':'');}
+function soundText(part){const m=soundOf(part),t=takes[part.id];return (part.mix&&Object.keys(part.mix).length?'Own sound: ':'The song\'s sound: ')+styleParts(m.feel)[0]+timeText(m)+', '+Math.round(bpmOf(part))+' BPM'+(t?' | '+t.bars+'-bar loop':'');}
 function soundPage(part){if(playing)toggle();keepSound();snd={part};show('sound');$('pgSound').scrollTop=0;}
 function putSound(k,v){
-  const part=snd.part;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
-  save();soundNow();
+  const part=snd.part;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k]===undefined?'':song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
+  if(k==='lead'&&v&&bus.lead)loadPlayer(v);save();soundNow();
 }
 // changes are heard at once while it plays
 function soundNow(){
@@ -554,6 +556,7 @@ function drawSound(){
     bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
     ...(!part&&canBand()?[el('label',{className:'item'},'Play the band when I perform',el('input',{type:'checkbox',id:'sndBand',checked:bandOn(),onchange:e=>setBand(e.target.checked)}))]:[]),
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
+    ...(evenBar(m)?[pick('Time',TIMES,m.feelTime||'',v=>putSound('feelTime',v))]:[]),...(evenBar(m)&&m.feelTime?[el('p',{className:'hint',textContent:TIME_IS[m.feelTime]})]:[]),
     ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
     pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),
     ...(mine?[el('div',{className:'row2'},el('button',{textContent:'Same as the song',onclick:()=>{delete part.mix;if(!take)delete part.bpm;save();soundNow();}}),el('button',{textContent:'Use for every part',onclick:()=>{song.mix={...song.mix,...part.mix};for(const p of song.parts)delete p.mix;save();if(!playing)apply(song.mix);soundNow();}}))]:[]));
