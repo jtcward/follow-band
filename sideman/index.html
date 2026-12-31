@@ -466,9 +466,13 @@ function oldDrum(k,t,v){
   else if(k==='w')cowbell(t,v*0.35);
   else if('czTF'.includes(k))conga(t,v*0.5);
 }
+const bytes=text=>{const s=atob(text),b=new Uint8Array(s.length);for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);return b.buffer;};
 async function decodeDrums(pack){
-  const next={};
-  await Promise.all(Object.entries(pack.drums).map(async([k,hits])=>{next[k]=await Promise.all(hits.map(async h=>({rms:h.rms,buf:await ctx.decodeAudioData(Uint8Array.from(atob(h.wav),c=>c.charCodeAt(0)).buffer)})));}));
+  const next={};let t=performance.now();
+  for(const [k,hits] of Object.entries(pack.drums)){const jobs=[];
+    for(const h of hits){jobs.push(ctx.decodeAudioData(bytes(h.wav)).then(buf=>({rms:h.rms,buf})));
+      if(performance.now()-t>12){await new Promise(z=>setTimeout(z));t=performance.now();}} // in short pieces, so the count in on the screen doesn't freeze
+    next[k]=await Promise.all(jobs);}
   real=next;report();
 }
 async function loadDrums(){
@@ -587,9 +591,9 @@ let kit={},myBass=[];
 async function loadKit(text){
   const pack=JSON.parse(text),next={};
   if(pack.drums){await decodeDrums(pack);try{await db('readwrite',s=>s.put(text,'drums'));}catch(e){}if(!pack.sounds)return false;}
-  for(const [k,b64] of Object.entries(pack.sounds))next[k]=await ctx.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer);
+  for(const [k,b64] of Object.entries(pack.sounds))next[k]=await ctx.decodeAudioData(bytes(b64));
   const notes=[];
-  for(const x of pack.bass||[])notes.push({midi:x.midi,layer:x.layer,buf:await ctx.decodeAudioData(Uint8Array.from(atob(x.wav),c=>c.charCodeAt(0)).buffer)});
+  for(const x of pack.bass||[])notes.push({midi:x.midi,layer:x.layer,buf:await ctx.decodeAudioData(bytes(x.wav))});
   // some notes were recorded much louder than others, so measure each one
   for(const x of notes){const d=x.buf.getChannelData(0),n=Math.min(d.length,Math.round(x.buf.sampleRate*0.6));let e=0;for(let i=0;i<n;i++)e+=d[i]*d[i];x.rms=Math.sqrt(e/n)||0.2;}
   kit=next;myBass=notes;return true;
@@ -718,7 +722,7 @@ for(const k of SUNG)$(k).addEventListener('change',()=>{if(bus.lead&&$(k).checke
 async function getPlayer(k){
   try{
     const r=await fetch('sounds/'+k+'.json');if(!r.ok)throw 0;
-    players[k]=await Promise.all((await r.json()).notes.map(async x=>{const buf=await ctx.decodeAudioData(Uint8Array.from(atob(x.mp3),c=>c.charCodeAt(0)).buffer);
+    players[k]=await Promise.all((await r.json()).notes.map(async x=>{const buf=await ctx.decodeAudioData(bytes(x.mp3));
       const d=buf.getChannelData(0);let top=0,at=0;for(let i=0;i<d.length;i+=4)top=Math.max(top,Math.abs(d[i]));while(at<d.length&&Math.abs(d[at])<top*0.03)at++; // skip the silence that mp3 adds in front
       return {m:x.m,soft:x.soft,take:x.take,loop:x.loop,rms:x.rms,buf,at:Math.max(0,at/buf.sampleRate-0.002)};}));
   }catch(e){} // the simple synth sound stands in
