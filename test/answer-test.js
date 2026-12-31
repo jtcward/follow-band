@@ -18,4 +18,6 @@ ok('stays in range',!range,range);ok('ends on the next chord, or inside the bar'
 const {rhythm}=A.phrase({kind:'fiddle',chords:Array(8).fill(C(7)),next:C(0),key:7,beat:4,sec:.12,rnd}),again=A.phrase({kind:'fiddle',chords:Array(8).fill(C(2)),next:C(7),key:7,beat:4,sec:.12,rhythm,rnd});ok('can repeat a rhythm',again.rhythm.join()===rhythm.join());
 let far=0,wrong=0;for(const [,l] of songs){let p=null;for(const c of [...l,...l]){const h=A.hold(c,p);if(h.some(m=>!A.fits(m,c))||A.tones(c).some(t=>!h.some(m=>m%12===t)))wrong++;if(p&&h.some((m,k)=>Math.abs(m-p[k])>6))far++;p=h;}}
 ok('strings hold the whole chord',!wrong,wrong);ok('strings move little',!far,far);
+let off=0,jump=0;for(const [,l] of songs){let p=null;for(const c of [...l,...l]){const h=A.drone(c,p);if(h.length!==4||h.some(m=>!A.fits(m,c))||A.tones(c).some(t=>!h.some(m=>m%12===t))||(h[0]-c.root)%12)off++;if(p&&h.slice(1).some((m,k)=>Math.abs(m-p[k+1])>7))jump++;p=h;}}
+ok('organ holds the whole chord over its root',!off,off);ok('no organ note leaps more than a fifth',!jump,jump);
 console.log('bad',bad);process.exit(bad?1:0);

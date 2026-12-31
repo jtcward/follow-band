@@ -110,7 +110,7 @@ function openSong(s,to='words'){
   if(!s.parts||!s.seq)build(s);save();store();
   if(ctx)ready=loadTakes();
   const st=s.mix?null:knownStyle(s)||(s.genre?styleFor(s.genre):null);
-  if(!again){$('vInt').value='0.5';$('feelTime').value='';}unlockSounds(s);
+  if(!again){$('vInt').value='0.5';$('feelTime').value='';$('organ').checked=false;$('vOrgan').value='0.75';}unlockSounds(s);
   if(again){} // the song that is already open keeps what the knobs say
   else if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{apply(home||fresh);if(st)$('feel').value=st;} // a song with nothing saved doesn't inherit the last song's setup
   const bpm=s.bpm||s.tempo||read(s).bpm;if(bpm)setTempo(bpm);else if(st&&!again)setTempo(P[st].bpm); // a starting point until you tap the tempo in
@@ -123,7 +123,7 @@ function saveBand(){
   if(!ownTempos())song.bpm=Math.round(fullTempo()*10)/10;save();if(store())say('Saved: '+styleParts(song.mix.feel)[0]+', '+(ownTempos()?'your section tempos':Math.round(song.bpm)+' BPM')+', instruments and volumes.');
 }
 const ownTempos=()=>song.parts.some(p=>p.bpm);
-const isSaved=()=>{if(!song.mix)return false;const n=playing&&base?{...base,...run.mine,when:$('when').value,key:$('key').value}:setup();return Object.keys(n).every(k=>String(n[k])===String(song.mix[k]))&&(ownTempos()||Math.abs(fullTempo()-(song.bpm||0))<2);};
+const isSaved=()=>{if(!song.mix)return false;const n=playing&&base?{...base,...run.mine,when:$('when').value,key:$('key').value}:setup();return Object.keys(n).every(k=>String(n[k])===String(song.mix[k]===undefined?{organ:false,vOrgan:'0.75',feelTime:'',vInt:'0.5'}[k]:song.mix[k]))&&(ownTempos()||Math.abs(fullTempo()-(song.bpm||0))<2);};
 // ---- Practice speed. The full tempo is remembered, and changing the BPM by hand while slowed changes both.
 const fullTempo=()=>full&&Math.abs(bpmNow()-put)<0.6?full:bpmNow()/speed;
 function setSpeed(x){full=fullTempo();speed=x;if(put||x!==1){setTempo(full*x);put=bpmNow();}if(x===1&&!ramp){full=put=0;}}
@@ -573,7 +573,7 @@ function leaveTake(){if(recPart&&loop.state!=='off'&&playing)toggle();if(!recPar
 const TIMES=[['','Normal'],['half','Half time'],['double','Double time']],TIME_IS={half:'The snare lands half as often. Your BPM, bars and chords stay the same.',double:'The snare lands twice as often. Your BPM, bars and chords stay the same.'};
 const evenBar=m=>!!P[m.feel]&&P[m.feel].n!==12||/6\/8/.test(m.feel),timeText=m=>evenBar(m)&&m.feelTime?', '+(m.feelTime==='half'?'half time':'double time'):'';
 let snd=null; // {part, or null for the whole song}
-const VOLS=[['vInt','Intensity'],['vDrums','Drums'],['vBass','Bass'],['vLoop','Your loop'],['vLead','Answer'],['vPad','Strings']],num=(id,v)=>Math.round(v/+$(id).max*10);
+const VOLS=[['vInt','Intensity'],['vDrums','Drums'],['vBass','Bass'],['vLoop','Your loop'],['vLead','Answer'],['vPad','Strings'],['vOrgan','Organ']],num=(id,v)=>Math.round(v/+$(id).max*10);
 // what the knobs say now is the song's sound
 function keepSound(){if(playing)return;song.mix=setup();save();}
 const soundOf=part=>({...(song.mix||setup()),...(part&&part.mix||{})});
@@ -587,7 +587,7 @@ function putSound(k,v){
 // changes are heard at once while it plays
 function soundNow(){
   const m=soundOf(snd.part);
-  if(playing){for(const x of run.plan){const p=partAt(x.at);if(p){x.mix=p.mix;x.bpm=p.bpm;}}if(base)for(const k of MIX)if(song.mix[k]!==undefined)base[k]=song.mix[k];if(base)base.pad=song.mix.pad;run.mine={};const now=run.plan[run.sec];apply(base);if(now)apply(now.mix);run.put=snap();if(now&&!now.take)beAt(bpmOf(partAt(now.at)));}
+  if(playing){for(const x of run.plan){const p=partAt(x.at);if(p){x.mix=p.mix;x.bpm=p.bpm;}}if(base)for(const k of MIX)if(song.mix[k]!==undefined)base[k]=song.mix[k];if(base){base.pad=song.mix.pad;base.organ=!!song.mix.organ;}run.mine={};const now=run.plan[run.sec];apply(base);if(now)apply(now.mix);run.put=snap();if(now&&!now.take)beAt(bpmOf(partAt(now.at)));}
   else if(!snd.part){apply(m);if(songTempo())beAt(songTempo());}
   drawSound();
 }
@@ -603,7 +603,7 @@ function drawSound(){
   const step=(id,by)=>()=>putSound(id,(Math.min(10,Math.max(0,num(id,m[id]===undefined?$(id).value:m[id])+by))*+$(id).max/10).toFixed(2));
   const pick=(label,opts,v,fn)=>{const x=el('select',{onchange:e=>fn(e.target.value)},...opts.map(([a,b])=>new Option(b,a)));x.value=v;x.setAttribute('aria-label',label);return el('label',{className:'item'},label,x);};
   const bpm=take?el('div',{className:'vol'},el('span',{},'BPM ',el('small',{textContent:'set by your loop'})),el('b',{textContent:Math.round(take.bpm)})):vol('bpm','BPM',Math.round(bpmOf(part)),()=>putBpm(bpmOf(part)-1),()=>putBpm(bpmOf(part)+1),!!part&&!!part.bpm,'slower','faster');
-  const on={checked:!!m.pad,type:'checkbox',onchange:e=>putSound('pad',e.target.checked)},mine=!!part&&(!!part.mix||(!!part.bpm&&!take));
+  const on={checked:!!m.pad,type:'checkbox',onchange:e=>putSound('pad',e.target.checked)},org={checked:!!m.organ,id:'sndOrgan',type:'checkbox',onchange:e=>putSound('organ',e.target.checked)},mine=!!part&&(!!part.mix||(!!part.bpm&&!take));
   box.replaceChildren(el('button',{id:'sndGo',className:'sel',textContent:playing?'Stop':part?'Hear '+(part.name||'this part'):'Hear the song',onclick:hearSound}),
     el('p',{textContent:part?'A dot marks what is different from the rest of the song.':'Every part uses this, except where you give a part its own sound.'}),
     bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
@@ -612,7 +612,7 @@ function drawSound(){
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
     ...(evenBar(m)?[pick('Time',TIMES,m.feelTime||'',v=>putSound('feelTime',v))]:[]),...(evenBar(m)&&m.feelTime?[el('p',{className:'hint',textContent:TIME_IS[m.feelTime]})]:[]),
     ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
-    pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),...(part?[]:entrances(null)),
+    pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),el('label',{className:'item'},'Organ drone',el('input',org)),...(part?[]:entrances(null)),
     ...(mine?[el('div',{className:'row2'},el('button',{textContent:'Same as the song',onclick:()=>{delete part.mix;if(!take)delete part.bpm;save();soundNow();}}),el('button',{textContent:'Use for every part',onclick:()=>{song.mix={...song.mix,...part.mix};for(const p of song.parts)delete p.mix;save();if(!playing)apply(song.mix);soundNow();}}))]:[]));
   box.scrollTop=at;earTick();
 }

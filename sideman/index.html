@@ -251,6 +251,8 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label class="item">Answer instrument<select id="lead"><option value="">None</option><option value="piano">Piano</option><option value="honky">Honky-tonk piano</option><option value="wurli">Wurlitzer</option><option value="bells">Soft bell keys</option><option value="steel">Pedal steel</option><option value="fiddle">Fiddle</option><option value="sax">Saxophone</option></select></label>
 <label class="item">Answer plays<select id="when"><option value="pause">On pauses</option><option value="always">Every 2 bars</option></select></label>
 <label class="item">Strings pad<input type="checkbox" id="pad"></label>
+<label class="item">Organ drone<input type="checkbox" id="organ"></label>
+<label class="item">Organ volume<input type="range" style="accent-color:var(--lit)" id="vOrgan" min="0" max="1.5" step="0.05" value="0.75"></label>
 <label class="item">Key<select id="key"><option value="-1">Any</option></select></label>
 <label class="item">Tidy loops<input type="checkbox" id="smart" checked></label>
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
@@ -470,7 +472,7 @@ async function loadDrums(){
 }
 // Each part has its own volume, then a limiter to stop clipping
 const bus={},bank={},drum={};
-const LEVELS={drums:['vDrums',1.4],bass:['vBass',1.2],lead:['vLead',1],pad:['vPad',0.8],loop:['vLoop',1]};
+const LEVELS={drums:['vDrums',1.4],bass:['vBass',1.2],lead:['vLead',1],pad:['vPad',0.8],organ:['vOrgan',0.8],loop:['vLoop',1]};
 function setLevels(){for(const k in LEVELS){const v=window.Songs&&Songs.hush()?0:+$(LEVELS[k][0]).value*LEVELS[k][1];if(bus[k].want!==v){if(bus[k].want===undefined)bus[k].gain.value=v;else bus[k].gain.setTargetAtTime(v,ctx.currentTime,0.02);bus[k].want=v;}}}
 function mixer(){
   const lim=ctx.createDynamicsCompressor();lim.threshold.value=-8;lim.ratio.value=8;
@@ -495,7 +497,8 @@ function mixer(){
   const hall=ctx.createConvolver(),hn=Math.floor(sr*1.9),hr=ctx.createBuffer(2,hn,sr);
   for(let c=0;c<2;c++){const d=hr.getChannelData(c);let low=0;for(let i=Math.floor(sr*0.022);i<hn;i++){const x=i/hn;low+=(0.6-0.5*x)*((Math.random()*2-1)-low);d[i]=low*Math.pow(1-x,3.2);}}
   hall.buffer=hr;const cut=ctx.createBiquadFilter();cut.type='highpass';cut.frequency.value=300;hall.connect(cut).connect(lim);
-  for(const [k,v] of [['lead',0.3],['pad',0.25]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);}
+  for(const [k,v] of [['lead',0.3],['pad',0.25],['organ',0.3]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);}
+  rotor();
   const slap=ctx.createDelay(1),back=ctx.createGain(),toSlap=ctx.createGain();slap.delayTime.value=0.31;back.gain.value=0.22;toSlap.gain.value=0;echo=toSlap;wobble=ctx.createGain();const lfo=ctx.createOscillator(),deep=ctx.createGain();lfo.frequency.value=5.6;deep.gain.value=0.2;lfo.connect(deep).connect(wobble.gain);wobble.connect(bus.lead);lfo.start(); // the Wurlitzer's own tremolo
   bus.lead.connect(toSlap).connect(slap).connect(back).connect(slap);slap.connect(lim); // the steel's echo
   const bassSend=ctx.createGain();bassSend.gain.value=0.04;bus.bass.connect(bassSend).connect(room);
@@ -786,8 +789,31 @@ function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0,how=null){
 }
 // The answer is written when its turn comes, from the chords it will be played over, and checked again note by note
 let solo=null,soloEnd=0,soloBeat=null,padNow=null;
+// ---- The organ drone. A drawbar organ adds up pure tones, so it is built here instead of recorded: two sets of drawbars a hair apart,
+// through a speaker that turns slowly. The horn (highs) and the drum (lows) turn at their own speeds.
+let organIn=null,bars0=null,bars1=null,bars2=null,keysNow=null;const held=new Map();
+function rotor(){
+  const wave=l=>{const n=17,re=new Float32Array(n),im=new Float32Array(n);for(const [h,v] of l)im[h]=v;return ctx.createPeriodicWave(re,im,{disableNormalization:true});};
+  bars1=wave([[1,0.5],[2,1],[4,0.42],[8,0.09],[16,0.04]]);bars2=wave([[3,0.24],[6,0.16]]); // 16', 8', 4', 2', 1' and 5 1/3', 2 2/3'
+  bars0=wave([[2,1],[4,0.45],[8,0.06]]); // the low root goes without its deepest drawbar, to stay out of the bass's way
+  organIn=ctx.createGain();organIn.gain.value=0.6;const tube=ctx.createWaveShaper(),curve=new Float32Array(2049);for(let i=0;i<2049;i++){const x=i/1024-1;curve[i]=Math.tanh(1.5*x+0.12)-Math.tanh(0.12);}tube.curve=curve;
+  const mix=ctx.createChannelMerger(2),half=(type,rate,depth,am,to)=>{const f=ctx.createBiquadFilter(),o=ctx.createOscillator(),o2=ctx.createOscillator();f.type=type;f.frequency.value=800;f.Q.value=0.5;o.frequency.value=rate;o2.frequency.value=rate;tube.connect(f);
+    // each ear hears the speaker come round at a different moment
+    [[o,0],[o2,1]].forEach(([l,ear])=>{const d=ctx.createDelay(0.05),g=ctx.createGain(),dd=ctx.createGain(),ga=ctx.createGain();d.delayTime.value=0.004;dd.gain.value=depth;ga.gain.value=am;g.gain.value=1-am;l.connect(dd).connect(d.delayTime);l.connect(ga).connect(g.gain);f.connect(d).connect(g).connect(mix,0,ear);});
+    o.start();o2.start(ctx.currentTime+0.4/rate);};
+  organIn.connect(tube);half('highpass',0.83,0.0006,0.26);half('lowpass',0.69,0.0003,0.12);
+  const soft=ctx.createBiquadFilter();soft.type='lowpass';soft.frequency.value=3200;soft.Q.value=0.4;mix.connect(soft).connect(bus.organ);
+}
+function organTo(t,notes){ // hold exactly these notes from now on: the ones already sounding are not touched
+  for(const [m,x] of held)if(!notes||!notes.includes(m)){held.delete(m);const p=x.g.gain;if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);else p.cancelScheduledValues(t);p.setTargetAtTime(0,t,notes?0.09:0.16);for(const o of x.o)o.stop(t+1.6);}
+  if(!notes){keysNow=null;return;}
+  for(const m of notes)if(!held.has(m)){
+    const g=ctx.createGain(),o=(m<55?[[bars0,0]]:[[bars1,0],[bars2,1.6]]).map(([w,off])=>{const o=ctx.createOscillator();o.setPeriodicWave(w);o.frequency.value=hz(m)/2;o.detune.value=off;o.connect(g);o.start(t);return o;});
+    g.gain.setValueAtTime(0,t);g.gain.setTargetAtTime(m<55?0.06:0.051,t,held.size?0.05:0.14);g.connect(organIn);o[0].onended=()=>g.disconnect();held.set(m,{g,o});
+  }
+}
 function extras(t,i,len,six){
-  if(sitOut()){if(padNow)for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t,0.15);padNow=solo=null;return;}
+  if(sitOut()){organTo(t,null);if(padNow)for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t,0.15);padNow=solo=null;return;}
   const o=known()?outlook(i,len):null,c=o?o.now[i]:chordNow(),is=c&&c.root!==null,ahead=k=>o&&i+k<len?o.now[i+k]:null;
   // strings: hold each chord until it changes, moving to the nearest notes of the next one
   if(!$('pad').checked||!is){if(padNow){for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t,0.15);padNow=null;}}
@@ -795,6 +821,8 @@ function extras(t,i,len,six){
     const m=Answer.hold(c,padNow&&padNow.m);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,0.14);}
     padNow={c,m,g:m.map(n=>answerNote('strings',t,n,six*(len-i)+0.1,1,0,bus.pad))};
   }
+  if(!$('organ').checked||!is)organTo(t,null);
+  else if(!keysNow||!Answer.same(keysNow.c,c)){const m=Answer.drone(c,keysNow&&keysNow.m);organTo(t,m);keysNow={c,m};}
   const kind=$('lead').value;if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.07:kind==='bells'?0.09:kind==='sax'?0.1:0,t,0.05);if(!kind){solo=null;return;}
   const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*(kind==='honky'||kind==='sax'&&six<0.16?3:2)),bars=loop.chart.length/len;
   const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
@@ -1225,9 +1253,9 @@ const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+
 let recPart=null,recBars=0,base=null;const takes={};
 // a song plays from its sheet; on the pedal's own pages START and LOOP follow your playing
 const songActive=()=>(song.on||page==='sound')&&!!window.Songs&&Songs.onSheet()&&!recPart&&!ed&&!lesson;
-const MIX=['vInt','vDrums','vBass','vLead','vPad','vLoop','lead','feel','feelTime'];
-const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked});
-function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;if(bus.lead&&LATER.includes(m.lead))loadPlayer(m.lead);}
+const MIX=['vInt','vDrums','vBass','vLead','vPad','vOrgan','vLoop','lead','feel','feelTime'];
+const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked,organ:$('organ').checked});
+function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;if(m.organ!==undefined)$('organ').checked=!!m.organ;if(bus.lead&&LATER.includes(m.lead))loadPlayer(m.lead);}
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
   if(x){takes[part.id]={...x,buf:takeSound(x)};part.loop=true;}}catch(e){}}}
 async function recordPart(part){
@@ -1755,11 +1783,12 @@ function schedule(){
 const known=()=>!!lesson||songActive()||loop.state==='play';
 // a real ending: everyone lands on one last note and lets it ring
 function endSong(t){
+  organTo(t+1.4,null);
   if(padNow){for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t+1.2,0.4);padNow=null;}solo=null;
   const all=run.plan.flatMap(s=>s.bars.flat()),last=all[all.length-1],home=all[0],c=run.key!==null&&home.root%12===run.key&&!BassLines.same(home,last)&&[5,7].includes((last.root-home.root+12)%12)?home:last;
   strike('crash',t,0.7);strike('k',t,0.9);let m=28+(c.root-28+120)%12;if(bassMem.land&&(bassMem.land-m)%12===0)m=bassMem.land;pluck(t,m,2.2,0.85);
 }
-function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(ctx.currentTime);g.gain.setTargetAtTime(0,ctx.currentTime,0.12);}padNow=solo=null;if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){run.rest=false;if(loopIn){loopIn.gain.cancelScheduledValues(0);loopIn.gain.value=1;}step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];solo=padNow=soloBeat=null;soloEnd=0;next=startBeat();
+function toggle(){if(!ctx){$('msg').textContent='Tap the screen to turn on first.';return;}playing=!playing;if(!playing){stopLoop();organTo(ctx.currentTime,null);if(padNow)for(const g of padNow.g)if(g){g.gain.cancelScheduledValues(ctx.currentTime);g.gain.setTargetAtTime(0,ctx.currentTime,0.12);}padNow=solo=null;if(base){myChanges();apply(base);apply(run.mine);base=null;}run.mine=run.put=null;recPart=null;if(window.Songs)Songs.stopped();}if(playing){run.rest=false;if(loopIn){loopIn.gain.cancelScheduledValues(0);loopIn.gain.value=1;}step=0;barNo=-1;crashDue=filling=nudge=false;lastFill=lastNudge=-1;expect=bassBar=null;bassMem={};past=[];barHeard=[];solo=padNow=soloBeat=null;soloEnd=0;next=startBeat();
     if(songActive()){base=snap();run.plan=makePlan();run.key=BassLines.keyOf(run.plan.flatMap(s=>s.bars.flat()));run.sec=run.bar=0;run.rep=run.skip=false;run.cur=run.cue=run.put=null;run.toned=-1;run.mine={};if(window.Songs)Songs.starting();run.short=run.six=0;
       if(!run.plan.length){playing=false;$('msg').textContent='This song has no chords to play yet. Open Song to add some.';if(window.Songs)Songs.say($('msg').textContent);base=null;return;}
       const lead=page==='sound'?0:countLead();next=ctx.currentTime+0.1+lead;loop.target=next;clickIn(next,lead);showSong();}

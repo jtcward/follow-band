@@ -183,5 +183,16 @@ function hold(c,prev){
   }
   return best||t.map(p=>near(62,x=>mod(x,12)===p)).sort((a,b)=>a-b);
 }
-return {phrase,hold,snap,fits,same,tones,scale,under,PLAYERS};
+// the organ under the band: the root low down, and the rest of the chord above it. Notes the next chord shares stay where they are.
+function drone(c,prev){
+  const t=tones(c),up=t.length>3?t.slice(1):t,rest=prev?prev.slice(1):null;let best=null,top=1e9,low=0,far=1e9;
+  for(let m=43;m<=54;m++)if(m%12===t[0]){const d=Math.abs(m-(prev?prev[0]:48));if(d<far){far=d;low=m;}}
+  for(let a=55;a<=64;a++)for(let b=a+3;b<=a+9;b++)for(let d=b+3;d<=Math.min(72,a+16);d++){
+    const got=[a,b,d];if(!up.every(p=>got.some(m=>m%12===p)))continue;
+    const cost=rest?got.reduce((s,m,k)=>s+Math.abs(m-rest[k])-(rest.includes(m)?1:0),0)+Math.max(0,d-69)+Math.max(0,57-a)*0.3:Math.abs(b-62);
+    if(cost<top){top=cost;best=got;}
+  }
+  return [low,...best];
+}
+return {phrase,hold,drone,snap,fits,same,tones,scale,under,PLAYERS};
 });
