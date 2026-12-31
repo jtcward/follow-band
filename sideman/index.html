@@ -637,7 +637,7 @@ $('on').onclick=async()=>{
     if(!ctx){ctx=new AudioContext({latencyHint:'balanced'});an=ctx.createAnalyser();an.fftSize=8192;an2=ctx.createAnalyser();an2.fftSize=8192;
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
       await loadTape();setInterval(listen,40);setInterval(followTempo,250);setInterval(schedule,25);}
-    await ctx.resume();if(!bus.drums){mixer();restore();loadDrums();loadTakes();loadSticks();download();loadPlayers();}await open();
+    await ctx.resume();if(!bus.drums){mixer();restore();loadDrums();loadTakes();loadSticks();download();loadPlayers();}await open();await Promise.race([loadSticks(),new Promise(z=>setTimeout(z,2000))]); // the first count in must not start before its sticks are here
     const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
     $('dev').replaceChildren(...list.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)));
     $('dev').value=stream.getAudioTracks()[0].getSettings().deviceId;$('on').hidden=true;
@@ -1461,8 +1461,10 @@ function click(t,one){
 }
 // the count in: two drumsticks knocked together, a little different every time, with the band's room around them
 let stickHits=null;const STICK=0.16;
+const getSticks=()=>fetch('sounds/sticks.json').then(r=>r.ok?r.json():null).catch(()=>null);
+let stickFile=getSticks(); // fetched as the page opens, so it is ready for the first play
 async function loadSticks(){
-  if(stickHits)return;try{const r=await fetch('sounds/sticks.json');if(!r.ok)throw 0;const x=await r.json();
+  if(stickHits)return;try{const x=await stickFile;if(!x){stickFile=getSticks();return;}if(stickHits)return;
     stickHits=x.hits.map(h=>{const raw=Uint8Array.from(atob(h),c=>c.charCodeAt(0)),v=new DataView(raw.buffer),b=ctx.createBuffer(1,raw.length/2,x.rate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=v.getInt16(i*2,true)/32768;return b;});}catch(e){}
 }
 function stick(t,one,k){
