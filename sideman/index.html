@@ -67,7 +67,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 #sheet label{display:block;margin:12px 0}#sheet input,#sheet select{width:100%}#sheet select{height:40px}
 .page input:not([type]),#sheet select,.part select{border:1px solid var(--line);border-radius:6px;background:var(--key);color:var(--soft);padding:0 8px;height:42px;width:100%}
 .part{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.part .wide{grid-column:1/-1}.part label{display:flex;gap:8px;align-items:center}.bad{color:var(--hot);grid-column:1/-1;font-size:14px}
-#adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li div{flex-wrap:wrap}#seq li span{flex:1 0 60px;min-width:0;overflow-wrap:anywhere}#seq li button{padding:0 8px}#seq li .inBtn{display:block;width:100%;min-height:42px;margin-top:5px;text-align:left}#songMsg{color:var(--hot)}#songMsg:empty{display:none}
+#adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li div{flex-wrap:wrap}#seq li span{flex:1 0 60px;min-width:0;overflow-wrap:anywhere}#seq li button{padding:0 8px}#songMsg{color:var(--hot)}#songMsg:empty{display:none}
 .two{display:flex;gap:8px;margin:8px 0}.two button{flex:1}.page button.big{min-height:64px;font-size:28px}#tTitle{margin:0;font-weight:400;font-size:14px}
 /* loop page */
 #edit{padding-bottom:6px}#edTitle{margin:0;font:400 14px D14,monospace;overflow:hidden;text-overflow:ellipsis}#edInfo{margin:0;font-size:14px;white-space:nowrap;text-align:right}#edHead0{height:40px;margin-top:-6px}
@@ -118,7 +118,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 #wBox{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain;padding:0 10px}:is(#wIn,#tkIn){padding:6px 0 45cqh;line-height:1.4;font-weight:500;font-family:ui-monospace,Menlo,"SF Mono",monospace}
 :is(#wIn,#tkIn) .ln{white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 6px;border-radius:8px;cursor:pointer}:is(#wIn,#tkIn) .ln.on{background:#0a1f14;box-shadow:inset 3px 0 0 var(--mint)}:is(#wIn,#tkIn) .c{display:inline-block;vertical-align:bottom;white-space:pre}
 :is(#wIn,#tkIn) .c b{display:block;width:max-content;color:var(--mint);font-weight:700;min-height:1.4em}:is(#wIn,#tkIn) .c b.on{color:#001a0d;background:var(--mint);border-radius:4px;box-shadow:0 0 0 2px var(--mint)}
-:is(#wIn,#tkIn) .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:#8b93a1;font-weight:700;font-size:17px}:is(#wIn,#tkIn) .sec{flex-wrap:wrap;gap:6px}:is(#wIn,#tkIn) .sec span{flex:1 1 72px;min-width:0}:is(#wIn,#tkIn) .sec button{font:400 14px -apple-system,system-ui,sans-serif;padding:0 8px}:is(#wIn,#tkIn) .out{opacity:.4}
+:is(#wIn,#tkIn) .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:#8b93a1;font-weight:700;font-size:17px}:is(#wIn,#tkIn) .sec span{flex:1;min-width:0}:is(#wIn,#tkIn) .sec button{font-size:14px}:is(#wIn,#tkIn) .out{opacity:.4}
 :is(#wIn,#tkIn) .tab{overflow-x:auto;white-space:pre;font:12px/1.35 ui-monospace,Menlo,monospace;color:#8b93a1}:is(#wIn,#tkIn) .gap{height:.6em}:is(#wIn,#tkIn) .gap+.gap,:is(#wIn,#tkIn) .sec+.gap{display:none}
 /* live: only the words, like the scroller. The bars float over them and fade out while a song runs */
 .lv,#lvOn,#lvSay{display:none}
@@ -169,7 +169,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 @media(orientation:landscape) and (max-height:500px){.full #pgTake{flex-direction:row}#tkDock{width:316px;box-sizing:border-box;overflow:hidden auto;gap:6px;padding:6px 10px;border-top:0;border-left:1px solid #1b1f25;justify-content:flex-end}}
 /* the band's sound for a song or one part */
 .vol{display:flex;align-items:center;gap:4px;min-height:52px;border-bottom:1px solid #1b1f25;padding:0 8px;font-size:17px}.vol span{flex:1;min-width:0}.vol b{min-width:44px;text-align:center;color:var(--lit);font-size:19px}.vol small{color:#8b93a1;font-size:14px}.full .page .vol button{min-width:50px;min-height:42px;font-size:20px;padding:0}.vol.own span::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--lit);margin-left:8px;vertical-align:middle}
-#pgSound .row2{display:flex;gap:8px;margin:12px 0}#pgSound .row2>*{flex:1;min-width:0}#pgSound>button{width:100%;margin-top:10px}.full #pgSound #sndGo{min-height:54px;font-size:18px;margin:0 0 8px}
+#pgSound .row2{display:flex;gap:8px;margin:12px 0}#pgSound .row2>*{flex:1;min-width:0}#pgSound>button{width:100%;margin-top:10px}#pgSound>.in1{margin:0}#pgSound .in1.own small{color:var(--lit);font-weight:700}.full #pgSound #sndGo{min-height:54px;font-size:18px;margin:0 0 8px}
 #mix{grid-template-columns:repeat(6,1fr)}#mix .lab:nth-of-type(6){grid-column:6}#mix .lab{font-size:14px;letter-spacing:-.01em}#mix .lab.num{font-size:17px}@media(max-width:389px){#mix .knob{width:42px;height:42px;margin:6px 0}#mix .knob::before{transform-origin:2px 20px}#mix .lab{font-size:12.5px}#mix .k button{font-size:14px;padding:0}}
 /* the hardware */
 .controls{display:flex;flex-direction:column;gap:12px}
@@ -1361,7 +1361,7 @@ function drawSeq(){
       el('button',{textContent:'-',onclick:()=>{s.reps=Math.max(1,s.reps-1);save();drawSeq();}}),
       el('button',{textContent:'+',onclick:()=>{s.reps=Math.min(16,s.reps+1);save();drawSeq();}}),
       el('button',{textContent:'Up',onclick:()=>move(i,-1)}),el('button',{textContent:'Down',onclick:()=>move(i,1)}),
-      el('button',{textContent:'Remove',onclick:()=>{song.seq.splice(i,1);save();drawSeq();}})),el('button',{className:'inBtn',textContent:Songs.enterText(s,true),onclick:()=>Songs.pickEnter(i)}));}));
+      el('button',{textContent:'Remove',onclick:()=>{song.seq.splice(i,1);save();drawSeq();}})));}));
 }
 // a soft click, higher on the first beat of a bar
 const CLICK=0.07;

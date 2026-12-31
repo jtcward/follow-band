@@ -167,7 +167,7 @@ function drawLines(){
     if(it.t==='gap')e=el('div',{className:'gap'});
     else if(it.t==='tab')e=el('div',{className:'tab',textContent:it.text});
     else if(it.t==='sec'){const q=song.seq.findIndex(s=>s.sec===it.sec);e=el('div',{className:'sec'},el('span',{textContent:it.text}));
-      if(sheet.sections[it.sec].slots.length&&(q>=0||!song.text)){const t=el('button',{className:'tp',onclick:()=>tapSection(it.sec)});t.setAttribute('aria-label','Tap this part\'s tempo');e.append(t,el('button',{className:'en',onclick:()=>pickEnter(seqOf(it.sec))}));}
+      if(sheet.sections[it.sec].slots.length&&(q>=0||!song.text)){const t=el('button',{className:'tp',onclick:()=>tapSection(it.sec)});t.setAttribute('aria-label','Tap this part\'s tempo');e.append(t);}
       if(sheet.sections[it.sec].slots.length&&(q>=0||!song.text))e.append(el('button',{className:'pr',textContent:'Practice',onclick:()=>pickPractice(it.sec)}));}
     else{e=lineEl(it,wide);e.onclick=ev=>startAt(n,ev.target.closest('.c'));}
     sheet.els.push(e);
@@ -194,8 +194,8 @@ function bring(e){if(page==='words'&&performance.now()-touched>3000){const w=$('
 const secOf=at=>{const q=song.seq[at];if(!q)return null;if(!song.text)return sheet.sections[at];return sheet.sections[q.sec!==undefined?q.sec:(song.seq.find(x=>x.id===q.id&&x.sec!==undefined)||{}).sec]||null;};
 // ---- When the band comes in, for each section of the song by itself: from the start, on a later bar, or not at all
 const titleOf=at=>{const q=song.seq[at];if(!q)return '';const x=song.text&&q.sec!==undefined?read(song).sections[q.sec]:null;return x&&x.title||(song.parts.find(p=>p.id===q.id)||{}).name||'';};
-const enterText=(q,long)=>q.enter===0?(long?'Band sits this section out':'Band: out'):q.enter>1?(long?'Band comes in on bar ':'Band: bar ')+q.enter:long?'Band plays from the start':'Band: start';
-function setEnter(at,v){const q=song.seq[at];if(v===1)delete q.enter;else q.enter=v;if(playing)for(const p of run.plan)if(p.at===at)p.enter=q.enter;save();store();showTempos();drawSeq();progress();}
+const enterText=q=>q.enter===0?'Not in this section':q.enter>1?'Bar '+q.enter:'From the start';
+function setEnter(at,v){const q=song.seq[at];if(v===1)delete q.enter;else q.enter=v;if(playing)for(const p of run.plan)if(p.at===at)p.enter=q.enter;save();store();if(page==='sound')drawSound();progress();}
 function pickEnter(at){
   const q=song.seq[at],part=song.parts.find(p=>p.id===q.id)||{},one=barsOf(part.chords||''),bars=Array(q.reps).fill(one).flat(),now=q.enter===undefined?1:q.enter;
   const d=el('dialog',{className:'ask enter'}),btn=(v,...kids)=>{const b=el('button',{className:v===now?'sel':'',onclick:()=>{d.close();setEnter(at,v);}},...kids);b.setAttribute('aria-pressed',v===now);return b;};
@@ -392,7 +392,7 @@ function tapSeq(q){
 }
 function beAt(bpm){full=0;put=0;setTempo(bpm);if(speed!==1){full=bpm;setTempo(bpm*speed);put=bpmNow();}tempo.owe=0;}
 function tempoFor(sec){if(!song.parts.some(p=>p.bpm))return;const bpm=sec.bpm||songTempo();if(bpm)beAt(bpm);}
-function showTempos(){document.querySelectorAll('#wIn .sec').forEach(e=>{const b=e.querySelector('.tp');if(!b)return;const n=sheet.els.indexOf(e),p=partAt(seqOf(sheet.items[n].sec));b.textContent=p&&p.bpm?p.bpm+' BPM':'Tap tempo';const n1=e.querySelector('.en'),q=song.seq[seqOf(sheet.items[n].sec)];if(n1&&q)n1.textContent=enterText(q);});}
+function showTempos(){document.querySelectorAll('#wIn .sec').forEach(e=>{const b=e.querySelector('.tp');if(!b)return;const n=sheet.els.indexOf(e),p=partAt(seqOf(sheet.items[n].sec));b.textContent=p&&p.bpm?p.bpm+' BPM':'Tap tempo';});}
 let lock=null;async function awake(){try{if(!lock&&navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);}}catch(e){}}
 addEventListener('click',()=>{if(page==='words'||playing)awake();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){voiceCheck();if(page==='words')awake();if(page==='set'){sync();drawSet();}else if(page==='sets'){if(setView!=='pick'&&!$('pgSets').contains(document.activeElement)){sync();drawSets();}}else if(page==='home'){sync();drawHome();}}});
 // ---- The list
@@ -589,6 +589,11 @@ function soundNow(){
   drawSound();
 }
 function putBpm(v){v=Math.min(200,Math.max(50,Math.round(v)));if(!songTempo())song.bpm=Math.round(bpmNow());if(snd.part)snd.part.bpm=v;else song.bpm=v;save();soundNow();}
+// every place in the song this part is used can bring the band in on a bar of its own
+function entrances(part){
+  const at=song.seq.map((q,i)=>i).filter(i=>{const p=partAt(i);return p&&(!part||p===part)&&barsOf(p.chords||'').length;});if(!at.length)return [];
+  return [el('h2',{textContent:'When the band comes in'}),...at.map(i=>{const b=el('button',{className:'item in1',onclick:()=>pickEnter(i)},el('span',{textContent:titleOf(i)}),el('small',{textContent:enterText(song.seq[i])}));b.classList.toggle('own',song.seq[i].enter!==undefined);return b;}),el('p',{className:'hint',textContent:'You hear this when you perform the song. Listening on this page always plays the band.'})];
+}
 function drawSound(){
   const box=$('pgSound'),part=snd.part,m=soundOf(part),own=k=>!!part&&!!part.mix&&part.mix[k]!==undefined,take=part&&takes[part.id],at=box.scrollTop;
   const vol=(id,label,v,less,more,mine,low,high)=>{const a=el('button',{textContent:'\u2212',onclick:less}),b=el('button',{textContent:'+',onclick:more});a.setAttribute('aria-label',label+' '+(low||'down'));b.setAttribute('aria-label',label+' '+(high||'up'));return el('div',{className:'vol'+(mine?' own':''),id:'snd_'+id},el('span',{textContent:label}),a,el('b',{textContent:v}),b);};
@@ -600,10 +605,11 @@ function drawSound(){
     el('p',{textContent:part?'A dot marks what is different from the rest of the song.':'Every part uses this, except where you give a part its own sound.'}),
     bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
     ...(!part&&canBand()?[el('label',{className:'item'},'Play the band when I perform',el('input',{type:'checkbox',id:'sndBand',checked:bandOn(),onchange:e=>setBand(e.target.checked)}))]:[]),
+    ...(part?entrances(part):[]),
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
     ...(evenBar(m)?[pick('Time',TIMES,m.feelTime||'',v=>putSound('feelTime',v))]:[]),...(evenBar(m)&&m.feelTime?[el('p',{className:'hint',textContent:TIME_IS[m.feelTime]})]:[]),
     ...VOLS.filter(([id])=>id!=='vLoop'||!part||take).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
-    pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),
+    pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),...(part?[]:entrances(null)),
     ...(mine?[el('div',{className:'row2'},el('button',{textContent:'Same as the song',onclick:()=>{delete part.mix;if(!take)delete part.bpm;save();soundNow();}}),el('button',{textContent:'Use for every part',onclick:()=>{song.mix={...song.mix,...part.mix};for(const p of song.parts)delete p.mix;save();if(!playing)apply(song.mix);soundNow();}}))]:[]));
   box.scrollTop=at;earTick();
 }
@@ -731,7 +737,7 @@ $('lvPlay').onclick=async()=>{
 document.addEventListener('pointerdown',e=>{if(!isLive())return;woke=pedalBox.contains('calm');wake();const p=$('lvPop');if(!p.hidden&&!p.contains(e.target)&&!$('lvMode').contains(e.target)&&!$('lvSec').contains(e.target))p.hidden=true;},true);
 // a tap where a hidden bar is only brings the bar back
 document.addEventListener('click',e=>{if(woke&&isLive()&&['lvTop','lvBar'].some(id=>{const r=$(id).getBoundingClientRect();return r.height&&e.clientY>=r.top&&e.clientY<=r.bottom;})){e.stopPropagation();e.preventDefault();}woke=false;},true);
-window.Songs={ask,titleOf,enterText,pickEnter,beat(at){pos1=at;progress();},keepSound,soundPage,soundText,written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
+window.Songs={ask,titleOf,beat(at){pos1=at;progress();},keepSound,soundPage,soundText,written,takePage,hush:quiet,waits:()=>quiet()&&isLive()&&mode()==='voice',live:isLive,train,say,mark,onSheet:()=>sheetSide,
   hold:()=>speed!==1||!!ramp||page==='sound'||page==='take',tempoFor,drawer:()=>open1,deaf:()=>wantVoice,
   micOpen(){if(wantVoice&&stream)stream.getTracks().forEach(t=>t.stop());},
   fakeVoice(x){SR=x;}, // for tests
