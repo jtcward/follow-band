@@ -194,10 +194,21 @@ function barText(sec,per=1){
 function match(names,slots){
   const n=names.length,m=slots.length;if(!m)return names.map(()=>-1);const k=n/m;
   if(Number.isInteger(k)&&names.every((x,i)=>x===slots[Math.floor(i/k)].name))return names.map((_,i)=>Math.floor(i/k));
-  let j=-1;return names.map((x,i)=>{
-    if(i&&x===names[i-1]&&!(slots[j+1]&&slots[j+1].name===x&&slots[j].name===x))return j;
-    for(let d=1;d<=4;d++)if(slots[j+d]&&slots[j+d].name===x){j+=d;return j;}
-    return j=Math.max(j,0);});
+  // the way through the sheet, never backwards, with the fewest wrong and skipped chords; where that leaves a choice, at an even pace
+  const cost=[],from=[];
+  for(let i=0;i<n;i++){cost.push([]);from.push([]);let best=Infinity,at=0; // best: coming from an earlier chord on the sheet, 0.7 for each one skipped
+    for(let j=0;j<m;j++){
+      const here=(names[i]===slots[j].name?0:1)+Math.abs((i+0.5)/n-(j+0.5)/m)*0.3;
+      if(!i){cost[0].push(here+j*0.7);from[0].push(0);continue;}
+      if(j){best+=0.7;if(cost[i-1][j-1]<best){best=cost[i-1][j-1];at=j-1;}}
+      const stay=cost[i-1][j]<=best;cost[i].push(here+(stay?cost[i-1][j]:best));from[i].push(stay?j:at);
+    }}
+  let j=0;cost[n-1].forEach((c,x)=>{if(c+(m-1-x)*0.7<cost[n-1][j]+(m-1-j)*0.7)j=x;});
+  const out=Array(n);for(let i=n-1;i>=0;i--){out[i]=j;j=from[i][j];}
+  // the same chord several times running on the sheet: each gets an equal share of the bars
+  for(let i=0,z;i<n;i=z){z=i+1;while(z<n&&names[z]===names[i])z++;const a=out[i],b=out[z-1];
+    if(b>a&&slots.slice(a,b+1).every(x=>x.name===names[i]))for(let q=i;q<z;q++)out[q]=a+Math.floor((q-i)*(b-a+1)/(z-i));}
+  return out;
 }
 // the bars as they were read before N.C. counted, to find the settings saved with them
 const without=sec=>({rows:sec.rows.map(r=>({...r,bars:r.bars.map(b=>b.filter(c=>c.name!=='N.C.')).filter(b=>b.length)}))});
