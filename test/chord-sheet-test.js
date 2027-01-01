@@ -26,3 +26,7 @@ A.equal(bt('[Verse]\nG  N.C.  C\n'),'G N.C. C');A.equal(bt('[Verse]\n| G N.C. | 
 A.equal(bt('[Verse]\nG N.C.\n',2),'G G N.C. N.C.');A.equal(bt('[Verse]\nN.C. x2\nG\n'),'N.C. N.C. G');A.equal(bt('Intro: N.C.\n'),'N.C.');A.equal(bt('[Verse]\nG\n[N.C.]Hello there\n'),'G N.C.');A.equal(bt('[G]Amazing [N.C.]grace\n'),'G N.C.');
 p=S.parse('[Verse]\n[A]\nla\n\n[Chorus]\nD\n[N.C.]Hello\n');A.deepEqual(p.sections.map(s=>s.title+':'+S.barText(s)),['Verse:','Chorus:D N.C.'],'a lone [A] stays a name, not a chord');A.equal(S.barText(S.without(S.parse('[V]\n| G N.C. | N.C. | C |\n').sections[0])),'G C');
 console.log('no chord ok');
+// a verse typed out by hand keeps its place on the sheet, also where a chord comes twice in a row
+A.deepEqual(S.match('C C Dm7 Dm7 Am Am C C C C Dm7 Dm7 Am Am C C C C Dm7 Dm7 Am Am Am Am'.split(' '),sl('C Dm7 Am C C Dm7 Am C C Dm7 Am')),[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,10,10]);
+A.deepEqual(S.match([],sl('G')),[]);A.deepEqual(S.match('G C D G'.split(' '),sl('G D G')),[0,1,1,2]);
+console.log('match ok');

@@ -67,7 +67,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 .page p{margin:8px 0}.page h2{margin:16px 0 4px;font:700 17px Label,sans-serif;color:var(--lit)}
 #sheet label{display:block;margin:12px 0}#sheet input,#sheet select{width:100%}#sheet select{height:40px}
 .page input:not([type]),#sheet select,.part select{border:1px solid var(--line);border-radius:6px;background:var(--key);color:var(--soft);padding:0 8px;height:42px;width:100%}
-.part{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.part .wide{grid-column:1/-1}.part label{display:flex;gap:8px;align-items:center}.bad{color:var(--hot);grid-column:1/-1;font-size:14px}
+.part{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.part .wide{grid-column:1/-1}.part textarea{box-sizing:border-box;display:block;width:100%;min-height:42px;border:1px solid var(--line);border-radius:6px;background:var(--key);color:var(--soft);padding:9px 8px;font-family:inherit;font-size:17px;line-height:1.45;resize:none;overflow:hidden;word-spacing:.35em}.part label{display:flex;gap:8px;align-items:center}.bad{color:var(--hot);grid-column:1/-1;font-size:14px}
 #adders{display:flex;flex-wrap:wrap;gap:8px}#seq{padding-left:22px}#seq li{margin:8px 0}#seq li div{display:flex;gap:5px;align-items:center}#seq li div{flex-wrap:wrap}#seq li span{flex:1 0 60px;min-width:0;overflow-wrap:anywhere}#seq li button{padding:0 8px}#songMsg{color:var(--hot)}#songMsg:empty{display:none}
 .two{display:flex;gap:8px;margin:8px 0}.two button{flex:1}.page button.big{min-height:64px;font-size:28px}#tTitle{margin:0;font-weight:400;font-size:14px}
 /* loop page */
@@ -92,7 +92,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 /* the song pages fill the screen, black and green like the scroller, with no pedal around them */
 .full .controls{display:none}.full .page{font-family:-apple-system,system-ui,sans-serif;font-weight:400;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .full #sTop{position:absolute;inset:0 0 auto;height:53px;z-index:2}.full.bar .page{top:53px}
-.full .page button:not(.item),.full .page select,.full .page input:not([type]),#sTop button{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px}.full .item{min-height:52px}.full .page .item select{border:0;background:none;color:var(--lit)}
+.full .page button:not(.item),.full .page select,.full .page input:not([type]),.full .part textarea,#sTop button{background:#101317;border:1px solid #2a2f37;border-radius:8px;color:#f2f4f7;min-height:40px}.full .item{min-height:52px}.full .page .item select{border:0;background:none;color:var(--lit)}
 .full .page button.sel:not(.item){background:linear-gradient(135deg,#8dffb8,#35dcd0)!important;border-color:transparent!important;color:#001a0d!important;font-weight:700}.full .page .item.sel{background:#0a1f14!important;color:#f2f4f7!important;box-shadow:inset 3px 0 0 var(--lit)}.full .item.sel em,.full .item.sel small{color:var(--dim)!important}
 #sTop button{padding:0 14px;font-weight:400}#sTop #sBack{min-width:40px;padding:0;font-size:24px;line-height:1}
 /* the app's tabs, along the bottom everywhere but on stage */
@@ -1368,12 +1368,25 @@ const run={sec:0,bar:0,rep:false,skip:false,cur:null,plan:[]};
 const NOCHORD={root:null,type:'N.C.',name:'N.C.'};
 function parseChord(s){
   if(/^n[.\/]?c\.?$/i.test(s))return NOCHORD;
-  const m=s.match(/^([A-Ga-g])([#b]?)(maj7|m7|min|m|7)?(\/[A-G][#b]?)?$/);if(!m)return null;
+  const m=s.match(/^([A-Ga-g])([#b]?)(maj7|m7|min|m|7)?(\/[A-G][#b]?)?$/);if(!m){const near=window.ChordSheet&&!/[^\w\/#(][a-g]/i.test(s)&&ChordSheet.simple(s);return near&&near!==s?parseChord(near):null;} // Csus4, Cadd9, Am9: the nearest chord the band can play
   const pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?11:0))%12;
   return {root:40+(pc+8)%12,type:m[3]==='min'?'m':m[3]||'',name:m[1].toUpperCase()+m[2]+(m[3]==='min'?'m':m[3]||'')};
 }
-const barsOf=text=>text.trim().split(/[\s|]+/).filter(Boolean).map(b=>b.split(',').filter(Boolean).map(parseChord)).filter(b=>b.length&&b.every(Boolean));
-const badOf=text=>text.trim().split(/[\s|,]+/).filter(c=>c&&!parseChord(c));
+// Typed chords, one word to a bar and a comma inside it. Every bar that is typed counts: a word that is not a chord holds the one before it.
+// The phone puts a full stop after two spaces, so stray marks around a chord don't matter.
+function wordsOf(text){
+  const out=[],clean=c=>parseChord(c)?c:c.replace(/^[^A-Za-z]+|[^A-Za-z0-9#)+\u00b0\u00f8]+$/g,'');let was='N.C.';
+  for(const w of text.replace(/\u266f/g,'#').replace(/\u266d/g,'b').split(/[\s|]+/)){
+    if(w==='%'||w==='/'){out.push({bar:was,bad:[]});continue;}
+    for(const part of parseChord(w)||!/[-\u2013\u2014]/.test(w)||!w.split(/[-\u2013\u2014]/).every(x=>!x||parseChord(clean(x)))?[w]:w.split(/[-\u2013\u2014]/)){
+      const l=part.split(',').map(clean).filter(Boolean);if(!l.length||l.every(x=>/^(x\d+|\d+x)$/i.test(x)))continue;
+      const bad=l.filter(c=>!parseChord(c)),good=l.filter(c=>parseChord(c));if(good.length)was=good.join(',');out.push({bar:was,bad});was=good.length?good[good.length-1]:was;
+    }
+  }
+  return out;
+}
+const barsOf=text=>wordsOf(text).map(w=>w.bar.split(',').map(parseChord));
+const badOf=text=>wordsOf(text).flatMap(w=>w.bad);
 function makePlan(){
   return song.seq.map((s,at)=>{const part=song.parts.find(x=>x.id===s.id);if(!part)return null;
     const one=barsOf(part.chords).map(b=>b.map(c=>moved(c,capo())));if(!one.length)return null;
@@ -1449,10 +1462,12 @@ function el(tag,props,...kids){const e=Object.assign(document.createElement(tag)
 function drawSong(){
   $('songOn').checked=song.on;
   $('parts').replaceChildren(...song.parts.map(part=>{
-    const bad=el('div',{className:'bad'}),check=()=>{const b=badOf(part.chords);bad.textContent=b.length?'Not understood, bar will be skipped: '+b.join(' '):(n=>n+(n===1?' bar':' bars'))(barsOf(part.chords).length);};
+    const bad=el('div',{className:'bad'}),check=()=>{const b=badOf(part.chords),n=barsOf(part.chords).length,t=takes[part.id];bad.textContent=n+(n===1?' bar':' bars')+(b.length?'. Not a chord, so the band holds the one before it: '+b.join(' '):'')+(t&&t.play&&n>t.bars?'. Your loop is '+t.bars+(t.bars===1?' bar':' bars')+' long, so it starts over at bar '+(t.bars+1)+'.':'');};
     const name=el('input',{value:part.name,placeholder:'Part name',oninput:e=>{part.name=e.target.value;save();drawSeq();}});
     const del=el('button',{textContent:'Delete',onclick:()=>Songs.ask('Delete \u201c'+(part.name||'this part')+'\u201d?','Its chords'+(takes[part.id]?', sound and recorded loop':' and sound')+' will be deleted from this song. This cannot be undone.','Delete part','Keep part',()=>{song.parts=song.parts.filter(x=>x!==part);song.seq=song.seq.filter(s=>s.id!==part.id);save();drawSong();})});
-    const chords=el('input',{className:'wide',value:part.chords,placeholder:'D C G D',autocapitalize:'characters',autocomplete:'off',spellcheck:false,oninput:e=>{part.chords=e.target.value;part.typed=true;check();save();}});
+    const chords=el('textarea',{className:'wide',rows:1,value:part.chords,placeholder:'D C G D',autocapitalize:'characters',autocomplete:'off',spellcheck:false,oninput:e=>{part.chords=e.target.value;part.typed=true;grow();check();save();}});
+    const grow=()=>{chords.style.height='auto';chords.style.height=chords.scrollHeight+2+'px';};let wide=0; // as tall as its chords, so a long part is all in view
+    new ResizeObserver(()=>{if(chords.clientWidth!==wide){wide=chords.clientWidth;grow();}}).observe(chords);
     chords.setAttribute('autocorrect','off');chords.autocapitalize='off';
     check();
     const take=takes[part.id];
@@ -1544,7 +1559,7 @@ function swapLoop(t){
   loop.chart=part.chart;loop.grooves=part.grooves;loop.six=part.six;$('bpm').value=Math.round(15/part.six);loop.win=[c.from,c.to];loop.pace=c.pace;loop.origin=t;loop.pos=0;loop.swap=null;
 }
 // a loop recorded into a song part, with the chords as they are typed there
-const chordWords=text=>text.trim().split(/[\s|]+/).filter(w=>barsOf(w).length);
+const chordWords=text=>wordsOf(text).map(w=>w.bar);
 function takeClip(part){
   const t=takes[part.id],now=t.six||15/t.bpm,len=t.len||Math.round(t.data.length/t.rate/now/t.bars),full=t.full,size=t.steps||t.bars*len,typed=barsOf(part.chords);
   const c={data:full?full.data:t.data,pre:(full||t).pre,post:(full||t).post,rate:t.rate,six:full&&full.six||now,len,feel:part.mix&&P[part.mix.feel]&&P[part.mix.feel].n===len?part.mix.feel:P[t.feel]&&P[t.feel].n===len?t.feel:Object.keys(P).find(k=>P[k].n===len),
