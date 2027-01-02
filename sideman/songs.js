@@ -48,12 +48,12 @@ const styleFor=g=>{const m=STYLE_FOR.find(x=>x[0].test(g||''));return m&&Object.
 // Well-known songs that sit best on a certain style, by a number made from the title (so no list of titles is kept here).
 const KNOWN={
 "Acoustic with congas":'1730a913 408443d8 cdec929',
-"Yacht groove":'74daf166 99a2f813 d6f44513 e3317606',
+"Yacht groove":'99a2f813 d6f44513 e3317606',
 "Slow rock ballad":'2ec468d3 2fdf0468 5412130b 781ff33a bfb1b31b d52332d2 d622f3a8 e07a2585',
 "Swampy Americana":'52e392ca 63473f1 7e6d812f b4e313a6 f388e963 f7d47a4c',
 "Steady 70s pop":'5eebb817 26b138e4 acebd46c c57f021d c5f1673d',
 "Motown":'84f694e4 c961bd51 f33fe941',
-"Folk rock, easy":'2aa311a0 2ed5b32e 3fa74b37 45905db1 51f3965c 556ab1d1 6728fa72 744f618 9019c18a c427dbab e59294ea f007825e f0ed95c5 f41c71a8',
+"Folk rock, easy":'2aa311a0 3fa74b37 45905db1 51f3965c 556ab1d1 6728fa72 744f618 9019c18a c427dbab e59294ea f007825e f0ed95c5 f41c71a8',
 "Country waltz":'10788030 38268f29',
 "Latin rock, laid back":'3d25a12c 8b9f53d f4a5d39a',
 "West Coast drive":'894ec47f bb30ed9e e1d157cf',
@@ -69,10 +69,23 @@ const KNOWN={
 "Western swing":'60cc8fe0 d903a546',
 "Honky-tonk shuffle, slow":'89a8dcb1 b2599f06',
 "Country shuffle":'fdd5b3bb',
-"Outlaw thump":'268f3249 6e4ab49c 774a915a 8bef010a d6ed1c0a',
+"Outlaw thump":'268f3249 6e4ab49c 774a915a d6ed1c0a',
 "Country two-step":'29b023e9',
 "Disco rock":'d4b01cb8',
-"Southern rock lope":'53f6e865 95287d79'};
+"Southern rock lope":'53f6e865 95287d79',
+"Country funk":'8bef010a',
+"West Coast ballad":'2ed5b32e',
+"Slow reggae":'f03cdd5',
+"Jazz swing":'d14fcba 246409f1',
+"Chugging rock groove":'1b7e07b1 1d6655e2',
+"Spacey funk":'74daf166'};
+// Songs whose starting style changed later. One you had already set up in any way keeps the style it had ('' is the one for its genre).
+const BEFORE={'8bef010a':'Outlaw thump','2ed5b32e':'Folk rock, easy','74daf166':'Yacht groove',f03cdd5:'',d14fcba:'','246409f1':'','1b7e07b1':'','1d6655e2':''};
+function startStyle(s){
+  const was=BEFORE[titleNo(s.title)],old=was!==undefined,byGenre1=s.genre?styleFor(s.genre):null;
+  if(old&&s.keeps===undefined)s.keeps=!!s.bpm||s.band!==undefined||(s.parts||[]).some(p=>p.mix||p.bpm||p.loop||p.style)||(s.seq||[]).some(q=>q.enter!==undefined);
+  return old&&s.keeps?(was?Object.keys(P).find(n=>n.startsWith(was)):byGenre1):knownStyle(s)||byGenre1;
+}
 const titleNo=t=>{let x=2166136261;for(const c of String(t||'').toLowerCase().replace(/[^a-z0-9]/g,''))x=Math.imul(x^c.charCodeAt(0),16777619)>>>0;return x.toString(16);};
 const knownStyle=s=>{const n=titleNo(s.title),k=Object.keys(KNOWN).find(k=>KNOWN[k].split(' ').includes(n));return k&&Object.keys(P).find(x=>x.startsWith(k));};
 const srcOf=q=>q.base+'|'+ChordSheet.barText(q);
@@ -121,13 +134,12 @@ function unlockSounds(s){
 const fresh=setup0();
 function setup0(){return {...snap(),when:$('when').value,key:$('key').value};}
 function openSong(s,to='words'){
-  if(playing)toggle();const again=s===song&&!!s.parts;stopLoop();ramp=false;setSpeed(1);if(!song.mix&&!again)home=setup();practice=cue=null;song=s;
-  if(!s.parts||!s.seq||misses(s))build(s,!!s.seq);save();store();
+  if(playing)toggle();const again=s===song&&!!s.parts;stopLoop();ramp=false;setSpeed(1);if(!song.mix&&!again){undress(song.id);home=setup();}practice=cue=null;song=s;
+  const st=s.mix?null:startStyle(s);if(!s.parts||!s.seq||misses(s))build(s,!!s.seq);save();store();
   if(ctx)ready=loadTakes();
-  const st=s.mix?null:knownStyle(s)||(s.genre?styleFor(s.genre):null);
   if(!again){$('vInt').value='0.5';$('feelTime').value='';for(const k of LAYERS){$(k).checked=false;$(volOf(k)).value='0.75';}}unlockSounds(s);
   if(again){} // the song that is already open keeps what the knobs say
-  else if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{apply(home||fresh);if(st)$('feel').value=st;} // a song with nothing saved doesn't inherit the last song's setup
+  else if(s.mix){apply(s.mix);for(const k of ['when','key'])if(s.mix[k]!==undefined)$(k).value=s.mix[k];}else{apply(home||fresh);if(st){$('feel').value=st;dress(s.id,'',st);}} // a song with nothing saved doesn't inherit the last song's setup
   const bpm=s.bpm||s.tempo||read(s).bpm;if(bpm)setTempo(bpm);else if(st&&!again)setTempo(P[st].bpm); // a starting point until you tap the tempo in
   sheet=null;track.k=-1;training=false;unlock();if(to)show(to);
 }
@@ -672,8 +684,8 @@ const bpmOf=part=>part&&takes[part.id]?takes[part.id].bpm:part&&part.bpm||songTe
 function soundText(part){const m=soundOf(part),t=takes[part.id];return (part.mix&&Object.keys(part.mix).length?'Own sound: ':'The song\'s sound: ')+styleParts(m.feel)[0]+timeText(m)+', '+Math.round(bpmOf(part))+' BPM'+(t?' | '+t.bars+'-bar loop':'');}
 function soundPage(part){if(playing)toggle();keepSound();snd={part};show('sound');$('pgSound').scrollTop=0;}
 function putSound(k,v){
-  const part=snd.part;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k]===undefined?'':song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
-  if(bus.lead&&v&&(k==='lead'||NEEDS[k]))loadPlayer(k==='lead'?v:k);save();soundNow();
+  const part=snd.part,was=soundOf(part).feel;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k]===undefined?'':song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
+  if(bus.lead&&v&&(k==='lead'||NEEDS[k]))loadPlayer(k==='lead'?v:k);if(k==='feel')dress(part?song.id+'|'+part.id:song.id,was,v,x=>soundOf(part)[x]||(x==='lead'?'':false),putSound);save();soundNow();
 }
 // changes are heard at once while it plays
 function soundNow(){
@@ -692,7 +704,7 @@ function drawSound(){
   const box=$('pgSound'),part=snd.part,m=soundOf(part),own=k=>!!part&&!!part.mix&&part.mix[k]!==undefined,take=part&&takes[part.id],at=box.scrollTop;
   const vol=(id,label,v,less,more,mine,low,high)=>{const a=el('button',{textContent:'\u2212',onclick:less}),b=el('button',{textContent:'+',onclick:more});a.setAttribute('aria-label',label+' '+(low||'down'));b.setAttribute('aria-label',label+' '+(high||'up'));return el('div',{className:'vol'+(mine?' own':''),id:'snd_'+id},el('span',{textContent:label}),a,el('b',{textContent:v}),b);};
   const step=(id,by)=>()=>putSound(id,(Math.min(10,Math.max(0,num(id,m[id]===undefined?$(id).value:m[id])+by))*+$(id).max/10).toFixed(2));
-  const pick=(label,opts,v,fn)=>{const x=el('select',{onchange:e=>fn(e.target.value)},...opts.map(([a,b])=>new Option(b,a)));x.value=v;x.setAttribute('aria-label',label);return el('label',{className:'item'},label,x);};
+  const pick=(label,opts,v,fn)=>{const x=el('select',{onchange:e=>fn(e.target.value)},...opts.map(([a,b])=>Array.isArray(b)?el('optgroup',{label:a},...b.map(n=>new Option(styleParts(n)[0],n))):new Option(b,a)));x.value=v;x.setAttribute('aria-label',label);return el('label',{className:'item'},label,x);};
   const bpm=take?el('div',{className:'vol'},el('span',{},'BPM ',el('small',{textContent:'set by your loop'})),el('b',{textContent:Math.round(take.bpm)})):vol('bpm','BPM',Math.round(bpmOf(part)),()=>putBpm(bpmOf(part)-1),()=>putBpm(bpmOf(part)+1),!!part&&!!part.bpm,'slower','faster');
   const on={checked:!!m.pad,type:'checkbox',onchange:e=>putSound('pad',e.target.checked)},mine=!!part&&(!!part.mix||(!!part.bpm&&!take));
   box.replaceChildren(el('button',{id:'sndGo',className:'sel',textContent:playing?'Stop':part?'Hear '+(part.name||'this part'):'Hear the song',onclick:hearSound}),
@@ -700,7 +712,7 @@ function drawSound(){
     bpm,...(take?[]:[el('div',{className:'row2'},el('button',{id:'sndTap',textContent:'Tap tempo',onclick:tapSound}),el('button',{id:'sndEar',textContent:'',onclick:()=>{if(!ctx||!stream)$('on').onclick();else if(snd.ear)putBpm(snd.ear);}}))]),
     ...(!part&&canBand()?[el('label',{className:'item'},'Play the band when I perform',el('input',{type:'checkbox',id:'sndBand',checked:bandOn(),onchange:e=>setBand(e.target.checked)}))]:[]),
     ...(part?entrances(part):[]),
-    pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
+    pick('Style',byGenre,m.feel,v=>putSound('feel',v)),
     ...(evenBar(m)?[pick('Time',TIMES,m.feelTime||'',v=>putSound('feelTime',v))]:[]),...(evenBar(m)&&m.feelTime?[el('p',{className:'hint',textContent:TIME_IS[m.feelTime]})]:[]),
     ...VOLS.filter(([id])=>(id!=='vLoop'||!part||take)&&!LAYERS.some(k=>k!=='organ'&&volOf(k)===id&&!m[k])).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
     pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),...LAYERS.map(k=>el('label',{className:'item'},HELD[k],el('input',{checked:!!m[k],id:'snd'+k[0].toUpperCase()+k.slice(1),type:'checkbox',onchange:e=>putSound(k,e.target.checked)}))),...(part?[]:entrances(null)),

@@ -17,13 +17,16 @@ const FAMILY={
   soft:{unit:2,walk:0.6,step:0.7,chroma:-0.6,fifth:-0.2,down:0.2,busy:-0.6,low:0.4,octave:-0.6,ghost:-0.8,short:-0.8,colour:0.1},
   rock:{unit:2,walk:0.7,step:0.5,chroma:-0.2,fifth:-0.1,down:0,busy:0,low:0.2,octave:-0.8,ghost:-0.9,short:-0.3,colour:0},
   soul:{unit:2,walk:0.6,step:0.7,chroma:0.6,fifth:-0.1,down:0,busy:0.3,low:0.2,octave:0.3,ghost:0.3,short:0.2,colour:0.4},
+  // root and low fifth in steady eighths, hardly ever anything else
+  funky:{unit:2,walk:0.2,step:0.2,chroma:-0.3,fifth:0,down:0,busy:2.4,low:1.4,octave:-1.5,ghost:-1.2,short:0.5,colour:-0.5},
   latin:{unit:2,walk:0,step:0.4,chroma:0,fifth:0.5,down:-0.2,busy:0,low:0.2,octave:0.2,ghost:-0.5,short:-0.2,colour:0}};
 const TAUGHT=['walk','step','chroma','fifth','down','busy','low','octave','ghost','short','colour'];
 function familyOf(style){
-  if(/shuffle|western swing|laid-back blues/i.test(style))return 'shuffle';
+  if(/shuffle|western swing|jazz swing|laid-back blues/i.test(style))return 'shuffle';
+  if(/country funk/i.test(style))return 'funky';
   if(/outlaw|country/i.test(style))return 'country';
   if(/bossa|latin|samba|cha-cha/i.test(style))return 'latin';
-  if(/yacht|disco|memphis|motown|funk|smooth soul|blues groove/i.test(style))return 'soul';
+  if(/yacht|disco|memphis|motown|funk|smooth soul|blues groove|chugging/i.test(style))return 'soul';
   if(/heartland|classic|southern rock drive/i.test(style))return 'rock';
   return 'soft';
 }
