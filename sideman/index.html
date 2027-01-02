@@ -60,7 +60,7 @@ i svg{width:.816em;height:1em;display:block;fill:currentColor;filter:drop-shadow
 .item{display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:10px;padding:0 8px;border-bottom:1px solid #1b1f25;font-size:17px;text-align:left}.item small{font-size:14px;color:var(--dim);text-align:right}
 #late{display:flex;align-items:center;gap:8px}#late b{min-width:58px;text-align:center;color:var(--lit)}#late button{min-width:44px;font-size:20px}
 .item.sel{background:var(--lit);color:var(--ink);font-weight:700}.item.sel small{color:var(--ink)}
-label.item{padding:0 2px}.item select{max-width:62%;height:44px;border:0;background:none;appearance:none;-webkit-appearance:none;text-align:right;text-align-last:right;color:var(--lit);font-weight:700;padding:0 2px}.item select option{color:#000}
+.item:has(input:not(:checked))+.more{display:none}label.item{padding:0 2px}.item select{max-width:62%;height:44px;border:0;background:none;appearance:none;-webkit-appearance:none;text-align:right;text-align-last:right;color:var(--lit);font-weight:700;padding:0 2px}.item select option{color:#000}
 input[type=checkbox]{appearance:none;-webkit-appearance:none;margin:0;width:52px;height:28px;flex:none;border-radius:5px;border:1px solid var(--line);background:var(--key);display:grid;place-items:center;cursor:pointer}
 input[type=checkbox]::before{content:"OFF";font:13px D14,monospace;color:var(--dim)}input[type=checkbox]:checked{background:var(--lit);border-color:var(--lit)}input[type=checkbox]:checked::before{content:"ON";color:var(--ink)}
 input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:none}
@@ -261,7 +261,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label class="item">Follow my tempo<input type="checkbox" id="follow" checked></label>
 <label class="item">Notes for solos<input type="checkbox" id="soloOn" checked></label>
 <p>In a solo or instrumental part, shows the neck with the notes that fit each chord. The next verse stays in view under it.</p>
-<label class="item">Answer instrument<select id="lead"><option value="">None</option><option value="piano">Piano</option><option value="honky">Honky-tonk piano</option><option value="wurli">Wurlitzer</option><option value="bells">Soft bell keys</option><option value="steel">Pedal steel</option><option value="fiddle">Fiddle</option><option value="sax">Saxophone</option><option value="mandolin">Mandolin</option><option value="trumpet">Trumpets</option></select></label>
+<label class="item">Answer instrument<select id="lead"><option value="">None</option><option value="piano">Piano</option><option value="honky">Honky-tonk piano</option><option value="wurli">Wurlitzer</option><option value="epiano">70s electric piano</option><option value="rhodes">Rhodes</option><option value="bells">Soft bell keys</option><option value="combo">Combo organ</option><option value="moog">Moog</option><option value="steel">Pedal steel</option><option value="fiddle">Fiddle</option><option value="sax">Saxophone</option><option value="mandolin">Mandolin</option><option value="trumpet">Trumpets</option></select></label>
 <label class="item">Answer plays<select id="when"><option value="pause">On pauses</option><option value="always">Every 2 bars</option></select></label>
 <label class="item">Strings pad<input type="checkbox" id="pad"></label>
 <label class="item">Organ drone<input type="checkbox" id="organ"></label>
@@ -270,6 +270,22 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <label class="item">Steel swells volume<input type="range" style="accent-color:var(--lit)" id="vSwells" min="0" max="1.5" step="0.05" value="0.75"></label>
 <label class="item">Accordion<input type="checkbox" id="accordion"></label>
 <label class="item">Accordion volume<input type="range" style="accent-color:var(--lit)" id="vAccordion" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">Moog drone<input type="checkbox" id="moogpad"></label>
+<label class="item more">Moog drone volume<input type="range" style="accent-color:var(--lit)" id="vMoogpad" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">String machine<input type="checkbox" id="machine"></label>
+<label class="item more">String machine volume<input type="range" style="accent-color:var(--lit)" id="vMachine" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">70s electric piano chords<input type="checkbox" id="epkeys"></label>
+<label class="item more">70s electric piano chords volume<input type="range" style="accent-color:var(--lit)" id="vEpkeys" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">Rhodes chords<input type="checkbox" id="rhodeskeys"></label>
+<label class="item more">Rhodes chords volume<input type="range" style="accent-color:var(--lit)" id="vRhodeskeys" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">Tambourine<input type="checkbox" id="tamb"></label>
+<label class="item more">Tambourine volume<input type="range" style="accent-color:var(--lit)" id="vTamb" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">Shaker<input type="checkbox" id="shaker"></label>
+<label class="item more">Shaker volume<input type="range" style="accent-color:var(--lit)" id="vShaker" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">Congas<input type="checkbox" id="congas"></label>
+<label class="item more">Congas volume<input type="range" style="accent-color:var(--lit)" id="vCongas" min="0" max="1.5" step="0.05" value="0.75"></label>
+<label class="item">Guiro (scraper)<input type="checkbox" id="guiro"></label>
+<label class="item more">Guiro volume<input type="range" style="accent-color:var(--lit)" id="vGuiro" min="0" max="1.5" step="0.05" value="0.75"></label>
 <label class="item">Key<select id="key"><option value="-1">Any</option></select></label>
 <label class="item">Tidy loops<input type="checkbox" id="smart" checked></label>
 <label class="item">Loop tone<select id="tone"><option value="raw">As recorded</option><option value="natural">Natural</option><option value="clean">Clean amp</option><option value="drive">Driven amp</option></select></label>
@@ -332,7 +348,7 @@ input[type=range].bar{width:55%;height:44px;accent-color:var(--lit);background:n
 <script>
 // This app keeps its own saved data. The first time, it copies the song, bass taste and loop tone from the original Follow Band.
 try{if(!localStorage.getItem('sideman.started')){for(const k of ['song','taste','tone']){const v=localStorage.getItem('followband.'+k);if(v!==null)localStorage.setItem('sideman.'+k,v);}localStorage.setItem('sideman.started','1');}}catch(e){}
-</script><script src="../bass-lines.js"></script><script src="answer.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script><script src="solo.js"></script>
+</script><script src="../bass-lines.js"></script><script src="answer.js"></script><script src="layers.js"></script><script src="chord-sheet.js"></script><script src="voice-follow.js"></script><script src="solo.js"></script>
 <script>
 const SEVENTH=0.45,WINDOW=6144;
 // Whole-chord detection: energy per note name, compared with major, minor and 7th shapes.
@@ -456,7 +472,7 @@ const last={},pans={};let ringing=null;
 const gauss=()=>{let x=0;for(let i=0;i<6;i++)x+=Math.random();return (x-3)/0.71;};
 // v is 0 to 1. Picks a recording made at about that strength, never the same one twice running.
 const sitOut=()=>(run.rest||run.nc)&&songActive(); // nc: the sheet says no chord, so the band rests and the bar goes by
-function strike(k,t,v){
+function strike(k,t,v,to=bus.drums){ // to: the percussion layers have volumes of their own
   if(sitOut())return;
   if(t<ctx.currentTime-0.04)return; // the phone was busy: skip a late hit instead of piling them up
   v=Math.min(1,Math.max(0.08,v*(1+gauss()*0.06)));
@@ -468,8 +484,8 @@ function strike(k,t,v){
   g.gain.value=LOUD[k]*Math.pow(v,1.4)/hit.rms;
   if('hpo'.includes(k)&&ringing){ringing.gain.setTargetAtTime(0,t,0.012);ringing=null;} // closing the hat stops the open one
   if(k==='o')ringing=g;
-  if(!pans[k]){pans[k]=ctx.createStereoPanner();pans[k].pan.value=SIDE[k]||0;pans[k].connect(bus.drums);}
-  n.onended=()=>g.disconnect();n.connect(g).connect(pans[k]);n.start(Math.max(t,ctx.currentTime));
+  const id=to===bus.drums?k:k+'+';if(!pans[id]){pans[id]=ctx.createStereoPanner();pans[id].pan.value=SIDE[k]||0;pans[id].connect(to);}
+  n.onended=()=>g.disconnect();n.connect(g).connect(pans[id]);n.start(Math.max(t,ctx.currentTime));
 }
 // used until drums.json has loaded, and for drum files you load yourself
 function oldDrum(k,t,v){
@@ -495,7 +511,7 @@ async function loadDrums(){
 }
 // Each part has its own volume, then a limiter to stop clipping
 const bus={},bank={},drum={};
-const LEVELS={drums:['vDrums',1.4],bass:['vBass',1.2],lead:['vLead',1],pad:['vPad',0.8],organ:['vOrgan',0.8],swells:['vSwells',0.8],accordion:['vAccordion',0.8],loop:['vLoop',1]};
+const LEVELS={drums:['vDrums',1.4],bass:['vBass',1.2],lead:['vLead',1],pad:['vPad',0.8],organ:['vOrgan',0.8],swells:['vSwells',0.8],accordion:['vAccordion',0.8],moogpad:['vMoogpad',0.8],machine:['vMachine',0.8],epkeys:['vEpkeys',0.8],rhodeskeys:['vRhodeskeys',0.8],tamb:['vTamb',1.1],shaker:['vShaker',3.2],congas:['vCongas',1.6],guiro:['vGuiro',1.33],loop:['vLoop',1]};
 function setLevels(){for(const k in LEVELS){const v=window.Songs&&Songs.hush()?0:+$(LEVELS[k][0]).value*LEVELS[k][1];if(bus[k].want!==v){if(bus[k].want===undefined)bus[k].gain.value=v;else bus[k].gain.setTargetAtTime(v,ctx.currentTime,0.02);bus[k].want=v;}}}
 function mixer(){
   const lim=ctx.createDynamicsCompressor();lim.threshold.value=-8;lim.ratio.value=8;
@@ -520,7 +536,7 @@ function mixer(){
   const hall=ctx.createConvolver(),hn=Math.floor(sr*1.9),hr=ctx.createBuffer(2,hn,sr);
   for(let c=0;c<2;c++){const d=hr.getChannelData(c);let low=0;for(let i=Math.floor(sr*0.022);i<hn;i++){const x=i/hn;low+=(0.6-0.5*x)*((Math.random()*2-1)-low);d[i]=low*Math.pow(1-x,3.2);}}
   hall.buffer=hr;const cut=ctx.createBiquadFilter();cut.type='highpass';cut.frequency.value=300;hall.connect(cut).connect(lim);
-  for(const [k,v] of [['lead',0.3],['pad',0.25],['organ',0.3],['accordion',0.28]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);if(k==='lead')wet=g;}
+  for(const [k,v] of [['lead',0.3],['pad',0.25],['organ',0.3],['accordion',0.28],['moogpad',0.3],['machine',0.3],['rhodeskeys',0.25],['epkeys',0.1]]){const g=ctx.createGain();g.gain.value=v;bus[k].connect(g).connect(hall);if(k==='lead')wet=g;}
   rotor();
   const slap=ctx.createDelay(1),back=ctx.createGain(),toSlap=ctx.createGain();slap.delayTime.value=0.31;back.gain.value=0.22;toSlap.gain.value=0;echo=toSlap;wobble=ctx.createGain();const lfo=ctx.createOscillator(),deep=ctx.createGain();lfo.frequency.value=5.6;deep.gain.value=0.2;lfo.connect(deep).connect(wobble.gain);wobble.connect(bus.lead);lfo.start(); // the Wurlitzer's own tremolo
   bus.lead.connect(toSlap).connect(slap).connect(back).connect(slap);slap.connect(lim); // the steel's echo
@@ -725,14 +741,14 @@ function voice(kind,t,m,len,v){
   o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len+0.4);
 }
 // ---- Recorded keyboards, fiddle and strings, and a pedal steel made from electric guitar strings (sounds/*.json, made by tools/build_answers.py)
-const players={},fetching={},KEYS=['piano','honky','wurli','bells','mandolin'],LATER=['honky','wurli','bells','sax','mandolin','trumpet'],LAYERS=['organ','swells','accordion'],SUNG=['accordion'],GAIN={mandolin:0.055,trumpet:0.16,sax:0.17,piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.16,fiddle:0.1,strings:0.04};
+const players={},fetching={},KEYS=['piano','honky','wurli','bells','mandolin','epiano','rhodes'],LATER=['honky','wurli','epiano','rhodes','bells','sax','mandolin','trumpet'],LAYERS=['organ','swells','accordion','moogpad','machine','epkeys','rhodeskeys','tamb','shaker','congas','guiro'],SUNG=['accordion'],NEEDS={accordion:'accordion',epkeys:'wurli',rhodeskeys:'rhodes',tamb:'tamb',guiro:'guiro'},FILE={...NEEDS,epiano:'wurli',moog:null,combo:null},GAIN={mandolin:0.055,trumpet:0.16,sax:0.17,piano:0.125,honky:0.085,wurli:0.13,bells:0.155,steel:0.16,fiddle:0.1,strings:0.04};
 async function loadPlayers(){
   const used=localStorage.getItem('sideman.songs')||''; // the newer instruments are only fetched when a song uses them, or when you pick one
-  for(const k of new Set([$('lead').value,'piano','steel','fiddle','strings',...LATER.filter(k=>used.includes('"lead":"'+k+'"')),...SUNG.filter(k=>$(k).checked||used.includes('"'+k+'":true'))]))if(k)await loadPlayer(k);
+  for(const k of new Set([$('lead').value,'piano','steel','fiddle','strings',...LATER.filter(k=>used.includes('"lead":"'+k+'"')),...Object.keys(NEEDS).filter(k=>$(k).checked||used.includes('"'+k+'":true'))]))if(k)await loadPlayer(k);
 }
-function loadPlayer(k){return players[k]?null:fetching[k]||(fetching[k]=getPlayer(k).finally(()=>{delete fetching[k];}));}
+function loadPlayer(k){if(k in FILE)k=FILE[k];return !k?null: players[k]?null:fetching[k]||(fetching[k]=getPlayer(k).finally(()=>{delete fetching[k];}));}
 $('lead').addEventListener('change',()=>{if(bus.lead&&$('lead').value)loadPlayer($('lead').value);});
-for(const k of SUNG)$(k).addEventListener('change',()=>{if(bus.lead&&$(k).checked)loadPlayer(k);});
+for(const k in NEEDS)$(k).addEventListener('change',()=>{if(bus.lead&&$(k).checked)loadPlayer(k);});
 async function getPlayer(k){
   try{
     const r=await fetch('sounds/'+k+'.json');if(!r.ok)throw 0;
@@ -818,6 +834,7 @@ function answerNote(kind,t,m,len,v,slide=0,out=bus.lead,from=0,how=null){
   if(kind==='steel'&&players.steel)return glide(t,m,len,v,slide,from,out);
   if(kind==='sax'&&players.sax)return horn(t,m,len,v,how||{slide},from,out);
   if(kind==='trumpet'&&players.trumpet)return blare(t,m,len,v,how||{},from,out,!!(how&&how.second));
+  if(Layers.note(kind,t,m,len,v,slide,how))return null;
   const all=players[kind],key=KEYS.includes(kind);if(!all){voice(key?'piano':kind==='sax'||kind==='trumpet'?'fiddle':kind,t,m,len,v*(key?0.2:kind==='strings'?0.035:0.1));return null;}
   const list=all.some(x=>x.soft)?all.filter(x=>!!x.soft===v<0.75):all,near=list.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a),x=how&&how.up?list.filter(y=>y!==near).reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a):near,n=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.pow(2,(m-x.m)/12);
   n.buffer=x.buf;const r=n.playbackRate,fiddle=kind==='fiddle',joined=from&&Math.abs(from-m)<=4;
@@ -878,7 +895,7 @@ function swellTo(t,c,left,six){
   const m=Answer.drone(c,swell&&swell.m),same=swell&&Answer.same(swell.c,c),was=swell&&!same?swell.m:null,parts=Math.max(1,Math.ceil(left*six/2.8)),len=Math.ceil(left/parts)*six;
   swell={c,m,till:t+len,g:m.slice(1).map((n,k)=>glide(t+k*0.012,n,len,same?0.68:0.75,was?0:k===2?1:0,was&&was[k+1]!==n&&Math.abs(was[k+1]-n)<=4?was[k+1]:0,bus.swells,true))};
 }
-function hushLayers(t){organTo(t,null);for(const k of SUNG)if(sung[k])singTo(k,t,null);swellTo(t,null);}
+function hushLayers(t){organTo(t,null);for(const k of SUNG)if(sung[k])singTo(k,t,null);swellTo(t,null);Layers.hush(t);}
 function extras(t,i,len,six){
   if(sitOut()){hushLayers(t);if(padNow)for(const g of padNow.g)if(g)g.gain.setTargetAtTime(0,t,0.15);padNow=solo=null;return;}
   const o=known()?outlook(i,len):null,c=o?o.now[i]:chordNow(),is=c&&c.root!==null,ahead=k=>o&&i+k<len?o.now[i+k]:null;
@@ -892,6 +909,8 @@ function extras(t,i,len,six){
   else if(!keysNow||!Answer.same(keysNow.c,c)){const m=Answer.drone(c,keysNow&&keysNow.m);organTo(t,m);keysNow={c,m};}
   for(const k of SUNG)if($(k).checked&&is)singTo(k,t,c);else if(sung[k])singTo(k,t,null);
   if($('swells').checked&&is){let n=1;while(i+n<len&&(!o||Answer.same(o.now[i+n],c)))n++;swellTo(t,c,n,six);}else swellTo(t,null);
+  const style=P[$('feel').value],back=Math.max(0,...['s','r'].flatMap(r=>cells(style,r,i,len,timeOf(style)).filter(x=>!x[2]).map(x=>x[0])));
+  Layers.step({t,i,len,six,c:is?c:null,o,beat:beatLen(),swung:(style.swing||0)>0.25,bar:songActive()?run.bar:barNo,power:force(),back});
   const kind=$('lead').value;if(wet)wet.gain.setTargetAtTime(kind==='trumpet'?0.6:0.3,t,0.05);if(echo)echo.gain.setTargetAtTime(kind==='steel'?0.07:kind==='bells'?0.09:kind==='sax'?0.1:0,t,0.05);if(!kind){solo=null;return;}
   const beat=beatLen(),from=beat===6?len/2:Math.max(beat,len-beat*(kind==='honky'||kind==='sax'&&six<0.16?3:2)),bars=loop.chart.length/len;
   const mine=songActive()?run.bar%2===1:loop.state==='play'&&bars%2===0?Math.floor((loop.pos-1-i)/len)%2===1:barNo%2===1;
@@ -939,6 +958,7 @@ function extras(t,i,len,six){
   if(pair&&x.crush){answerNote(kind,at-0.008,pair-1,0.045,v2*0.75);answerNote(kind,at+0.04,pair,time-0.04,v2);}
   else if(pair)answerNote(kind,at+(keys?0.004:0.012),pair,time,v2,0);
 }
+const covered=r=>!!Layers.TAKEN[r]&&$(Layers.TAKEN[r]).checked;
 function cowbell(t,v){if(play('cowbell',t,v*2))return;for(const fr of [560,845]){const o=ctx.createOscillator();o.type='square';o.frequency.value=fr;env(o,t,v*0.4,0.12);}}
 // ---- Looper: keeps the last two minutes of guitar, then cuts out the bars you asked for
 const loop={state:'off',chart:[],pos:0,nodes:[],lag:0};
@@ -1333,9 +1353,9 @@ const capo=()=>song.capo||0,moved=(c,by)=>c.root===null?c:{...c,root:40+(c.root+
 let recPart=null,recBars=0,base=null;const takes={};
 // a song plays from its sheet; on the pedal's own pages START and LOOP follow your playing
 const songActive=()=>(song.on||page==='sound')&&!!window.Songs&&Songs.onSheet()&&!recPart&&!ed&&!lesson;
-const MIX=['vInt','vDrums','vBass','vLead','vPad','vOrgan','vSwells','vAccordion','vLoop','lead','feel','feelTime'];
+const MIX=['vInt','vDrums','vBass','vLead','vPad','vOrgan','vSwells','vAccordion','vMoogpad','vMachine','vEpkeys','vRhodeskeys','vTamb','vShaker','vCongas','vGuiro','vLoop','lead','feel','feelTime'];
 const snap=()=>({...Object.fromEntries(MIX.map(i=>[i,$(i).value])),pad:$('pad').checked,...Object.fromEntries(LAYERS.map(k=>[k,$(k).checked]))});
-function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;for(const k of LAYERS)if(m[k]!==undefined){$(k).checked=!!m[k];if(m[k]&&bus.lead&&SUNG.includes(k))loadPlayer(k);}if(bus.lead&&LATER.includes(m.lead))loadPlayer(m.lead);}
+function apply(m){if(!m)return;for(const i of MIX)if(m[i]!==undefined&&(i!=='feel'||P[m[i]]))$(i).value=m[i];if(m.pad!==undefined)$('pad').checked=!!m.pad;for(const k of LAYERS)if(m[k]!==undefined){$(k).checked=!!m[k];if(m[k]&&bus.lead&&NEEDS[k])loadPlayer(k);}if(bus.lead&&LATER.includes(m.lead))loadPlayer(m.lead);}
 async function loadTakes(){for(const part of song.parts){try{const x=await db('readonly',s=>s.get('take_'+part.id));
   if(x){takes[part.id]={...x,buf:takeSound(x)};part.loop=true;}}catch(e){}}}
 async function recordPart(part){
@@ -1867,10 +1887,10 @@ function schedule(){
     if(f<0){
       if(row('s'))strike('s',at('s',lay),row('s'));
       if(row('r'))strike('r',at('r',lay),row('r'));
-      if(row('t'))strike('t',at('t',lay),row('t'));
+      if(!covered('t')&&row('t'))strike('t',at('t',lay),row('t'));
       for(const r of 'hod')if(row(r)&&!crash)strike(r,at(r,-0.002),row(r));
     }
-    for(const r of 'pqvwczl')if(row(r))strike(r,at(r),row(r));
+    for(const r of 'pqvwczl')if(!covered(r)&&row(r))strike(r,at(r),row(r));
     loopStep(next,i,len,six);
     if(lesson)groove=null;
     const sure=known();

@@ -664,7 +664,7 @@ function leaveTake(){if(recPart&&loop.state!=='off'&&playing)toggle();if(!recPar
 const TIMES=[['','Normal'],['half','Half time'],['double','Double time']],TIME_IS={half:'The snare lands half as often. Your BPM, bars and chords stay the same.',double:'The snare lands twice as often. Your BPM, bars and chords stay the same.'};
 const evenBar=m=>!!P[m.feel]&&P[m.feel].n!==12||/6\/8/.test(m.feel),timeText=m=>evenBar(m)&&m.feelTime?', '+(m.feelTime==='half'?'half time':'double time'):'';
 let snd=null; // {part, or null for the whole song}
-const VOLS=[['vInt','Intensity'],['vDrums','Drums'],['vBass','Bass'],['vLoop','Your loop'],['vLead','Answer'],['vPad','Strings'],['vOrgan','Organ'],['vSwells','Steel swells'],['vAccordion','Accordion']],HELD={organ:'Organ drone',swells:'Pedal steel swells',accordion:'Accordion'},num=(id,v)=>Math.round(v/+$(id).max*10);
+const VOLS=[['vInt','Intensity'],['vDrums','Drums'],['vBass','Bass'],['vLoop','Your loop'],['vLead','Answer'],['vPad','Strings'],['vOrgan','Organ'],['vSwells','Steel swells'],['vAccordion','Accordion'],['vMoogpad','Moog drone'],['vMachine','String machine'],['vEpkeys','70s piano chords'],['vRhodeskeys','Rhodes chords'],['vTamb','Tambourine'],['vShaker','Shaker'],['vCongas','Congas'],['vGuiro','Guiro']],HELD={organ:'Organ drone',swells:'Pedal steel swells',accordion:'Accordion',moogpad:'Moog drone',machine:'String machine',epkeys:'70s electric piano chords',rhodeskeys:'Rhodes chords',tamb:'Tambourine',shaker:'Shaker',congas:'Congas',guiro:'Guiro (scraper)'},num=(id,v)=>Math.round(v/+$(id).max*10);
 // what the knobs say now is the song's sound
 function keepSound(){if(playing)return;song.mix=setup();save();}
 const soundOf=part=>({...(song.mix||setup()),...(part&&part.mix||{})});
@@ -673,7 +673,7 @@ function soundText(part){const m=soundOf(part),t=takes[part.id];return (part.mix
 function soundPage(part){if(playing)toggle();keepSound();snd={part};show('sound');$('pgSound').scrollTop=0;}
 function putSound(k,v){
   const part=snd.part;if(part){part.mix={...part.mix,[k]:v};part.own=true;if(String(song.mix[k]===undefined?'':song.mix[k])===String(v))delete part.mix[k];if(!Object.keys(part.mix).length)delete part.mix;}else song.mix={...song.mix,[k]:v};
-  if(bus.lead&&v&&(k==='lead'||SUNG.includes(k)))loadPlayer(k==='lead'?v:k);save();soundNow();
+  if(bus.lead&&v&&(k==='lead'||NEEDS[k]))loadPlayer(k==='lead'?v:k);save();soundNow();
 }
 // changes are heard at once while it plays
 function soundNow(){
@@ -702,7 +702,7 @@ function drawSound(){
     ...(part?entrances(part):[]),
     pick('Style',Object.keys(P).map(n=>[n,styleParts(n)[0]]),m.feel,v=>putSound('feel',v)),
     ...(evenBar(m)?[pick('Time',TIMES,m.feelTime||'',v=>putSound('feelTime',v))]:[]),...(evenBar(m)&&m.feelTime?[el('p',{className:'hint',textContent:TIME_IS[m.feelTime]})]:[]),
-    ...VOLS.filter(([id])=>(id!=='vLoop'||!part||take)&&!['swells','accordion'].some(k=>volOf(k)===id&&!m[k])).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
+    ...VOLS.filter(([id])=>(id!=='vLoop'||!part||take)&&!LAYERS.some(k=>k!=='organ'&&volOf(k)===id&&!m[k])).map(([id,label])=>vol(id,label,num(id,m[id]===undefined?$(id).value:m[id]),step(id,-1),step(id,1),own(id))),
     pick('Answer instrument',[...$('lead').options].map(o=>[o.value,o.textContent]),m.lead,v=>putSound('lead',v)),el('label',{className:'item'},'Strings pad',el('input',on)),...LAYERS.map(k=>el('label',{className:'item'},HELD[k],el('input',{checked:!!m[k],id:'snd'+k[0].toUpperCase()+k.slice(1),type:'checkbox',onchange:e=>putSound(k,e.target.checked)}))),...(part?[]:entrances(null)),
     ...(mine?[el('div',{className:'row2'},el('button',{textContent:'Same as the song',onclick:()=>{delete part.mix;if(!take)delete part.bpm;save();soundNow();}}),el('button',{textContent:'Use for every part',onclick:()=>{song.mix={...song.mix,...part.mix};for(const p of song.parts)delete p.mix;save();if(!playing)apply(song.mix);soundNow();}}))]:[]));
   box.scrollTop=at;earTick();

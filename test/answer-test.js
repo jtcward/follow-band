@@ -3,12 +3,12 @@ const A=require('../sideman/answer.js');let bad=0;const ok=(n,c,x)=>{if(!c){bad+
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};const C=(root,type='')=>({root,type});
 const songs=[[7,[C(7),C(2),C(0),C(7)]],[9,[C(9),C(6,'m'),C(2),C(4,'7')]],[0,[C(9,'m7'),C(5,'maj7'),C(0),C(7,'7')]],[null,[C(4,'7'),C(9,'7'),C(11,'7'),C(1,'m')]],[2,[C(4),C(9,'7'),C(10),C(11,'m')]]];
 let clash=0,step=0,dull=0,range=0,none=0,land=0,count=0;const shown={};
-for(const kind of ['piano','honky','wurli','bells','sax','trumpet','mandolin','steel','fiddle'])for(const [key,l] of songs)for(const [n,beat] of [[8,4],[12,6],[6,6]])for(const sec of [0.09,0.16])for(let r=0;r<12;r++){
+for(const kind of ['piano','honky','wurli','epiano','rhodes','bells','sax','moog','combo','trumpet','mandolin','steel','fiddle'])for(const [key,l] of songs)for(const [n,beat] of [[8,4],[12,6],[6,6]])for(const sec of [0.09,0.16])for(let r=0;r<12;r++){
   const a=l[r%4],b=l[(r+1)%4],next=r%5===4?null:l[(r+2)%4],chords=Array.from({length:n},(_,i)=>r%2&&i>=n/2?b:a),at=i=>i<n?chords[i]:next;
   const {notes}=A.phrase({kind,chords,next,key,beat,sec,last:r%3?70:0,rnd});count++;if(!notes.length){none++;continue;}
   notes.forEach((x,k)=>{const c=at(x.i),P=A.PLAYERS[kind],to=notes[k+1];if(x.m<P.low||x.m>P.high)range++;
     if(x.main&&!A.fits(x.m,c))clash++;if(x.pair&&!A.fits(x.pair,c)&&(x.main||x.n>2))clash++;
-    if(!A.fits(x.m,c)&&!(to&&Math.abs(to.m-x.m)<=(kind==='sax'||kind==='trumpet'?3:2)&&x.n<=2))step++;});
+    if(!A.fits(x.m,c)&&!(to&&Math.abs(to.m-x.m)<=(['sax','trumpet','moog','combo'].includes(kind)?3:2)&&x.n<=2))step++;});
   const e=notes[notes.length-1];if(next?e.i!==n:e.i>=n)land++;if(new Set(notes.map(x=>x.m)).size<2&&notes.length>2)dull++;
   if(r===1&&n===8&&sec===0.16)(shown[kind]=shown[kind]||[]).push(notes.map(x=>x.i+':'+x.m+(x.pair?'/'+x.pair:'')).join(' '));
 }
