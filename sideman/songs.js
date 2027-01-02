@@ -53,7 +53,7 @@ const KNOWN={
 "Swampy Americana":'52e392ca 63473f1 7e6d812f b4e313a6 f388e963 f7d47a4c',
 "Steady 70s pop":'5eebb817 26b138e4 acebd46c c57f021d c5f1673d',
 "Motown":'84f694e4 c961bd51 f33fe941',
-"Folk rock, easy":'2aa311a0 3fa74b37 45905db1 51f3965c 556ab1d1 6728fa72 744f618 9019c18a c427dbab e59294ea f007825e f0ed95c5 f41c71a8',
+"Folk rock, easy":'2aa311a0 3fa74b37 51f3965c 556ab1d1 6728fa72 744f618 9019c18a c427dbab e59294ea f007825e f0ed95c5 f41c71a8',
 "Country waltz":'10788030 38268f29',
 "Latin rock, laid back":'3d25a12c 8b9f53d f4a5d39a',
 "West Coast drive":'894ec47f bb30ed9e e1d157cf',
@@ -78,9 +78,10 @@ const KNOWN={
 "Slow reggae":'f03cdd5',
 "Jazz swing":'d14fcba 246409f1',
 "Chugging rock groove":'1b7e07b1 1d6655e2',
-"Spacey funk":'74daf166'};
+"Spacey funk":'74daf166',
+"Bouncy bluegrass":'45905db1'};
 // Songs whose starting style changed later. One you had already set up in any way keeps the style it had ('' is the one for its genre).
-const BEFORE={'8bef010a':'Outlaw thump','2ed5b32e':'Folk rock, easy','74daf166':'Yacht groove',f03cdd5:'',d14fcba:'','246409f1':'','1b7e07b1':'','1d6655e2':''};
+const BEFORE={'8bef010a':'Outlaw thump','2ed5b32e':'Folk rock, easy','45905db1':'Folk rock, easy','74daf166':'Yacht groove',f03cdd5:'',d14fcba:'','246409f1':'','1b7e07b1':'','1d6655e2':''};
 function startStyle(s){
   const was=BEFORE[titleNo(s.title)],old=was!==undefined,byGenre1=s.genre?styleFor(s.genre):null;
   if(old&&s.keeps===undefined)s.keeps=!!s.bpm||s.band!==undefined||(s.parts||[]).some(p=>p.mix||p.bpm||p.loop||p.style)||(s.seq||[]).some(q=>q.enter!==undefined);
