@@ -373,6 +373,7 @@ let ctx,an,an2,seen=0,channel=0,src,stream,noise,root=null,type='',strum=0,quiet
 // Each row is one bar, one character per 16th note; a list of bars is played in turn. 1 (ghost) to 9 (hard), . is silent.
 // k kick, s snare, r rim, h closed hat, o open hat, p foot hat, d ride, t tambourine, q shaker, v claves, w cowbell,
 // c open conga, z conga slap, l low conga. b bass: R 3 5 6 7 8, x is a muted thump.
+// with: instruments that are switched on when you pick the style.
 // lay: how many ms the snare and bass sit behind the beat (minus pushes). swing moves off-beat eighths, sw16 off-beat 16ths.
 const P={
 "Southern rock lope (Can't You See feel)":{kit:"soft",bpm:82,swing:0.3,lay:10,k:["9......6..8.....","9......6..8....4"],s:["....8.......8...","....8..2....8..2"],h:["8.5.7.5.8.5.7.5.","8.5.7.5.8.5.7...","8.5.7.5.8.5.7.5.","8.5.7.5.8.4.7..."],o:["","..............5.","",""],b:["R......5R.....6.","R......5R...5.6.","R......5R.....6.","R..x...5R..x5.6."]},
@@ -409,7 +410,13 @@ const P={
 "Steady 70s pop (Dreams feel)":{kit:"soft",bpm:120,lay:9,k:["9.....7.8.......","9.....7.8.....4."],s:"....8.......8...",h:["7.5.7.5.7.5.7.5.","7.5.7.5.7.5.7.6."],b:["R.....R.5.......","R.....R.5.....5."]},
 "Slow rock waltz (Take It to the Limit feel)":{kit:"soft",bpm:90,lay:12,k:["9.......4...","9.....4.4..."],r:"....6...8...",h:"7.4.6.4.6.4.",b:["R.....5.3...","R.....5.6.5."]},
 "Laid-back blues rock (The Joker feel)":{kit:"rock",bpm:84,swing:0.6,lay:14,k:["9.......8.6.....","9.....4.8.6....."],s:["....8.......8...","....8.......8.2."],h:"8.4.7.4.8.4.7.4.",b:["R.....R.5.6.5...","R...R.5.6...5.3."]},
-"Blues groove (Killing Floor feel)":{kit:"rock",bpm:118,sw16:0.08,lay:4,k:["9..7..6...7.....","9..7..6...7...5."],s:["....9..2.2..9...","....9..2.2..9..2"],h:"8.6.8.6.8.6.8.6.",b:["R..R..8.7.5.R.5.","R..R..8.7.5.6.5."]}
+"Blues groove (Killing Floor feel)":{kit:"rock",bpm:118,sw16:0.08,lay:4,k:["9..7..6...7.....","9..7..6...7...5."],s:["....9..2.2..9...","....9..2.2..9..2"],h:"8.6.8.6.8.6.8.6.",b:["R..R..8.7.5.R.5.","R..R..8.7.5.6.5."]},
+"Country funk (Swingin' feel)":{kit:"rock",bpm:107,lay:7,k:["9.....6.9.......","9.....6.9.....5."],s:["....9.......9...","....9.......9..2"],h:["8.5.7.5.8.5.7.5.","8.5.7.5.8.5.7.6."],t:"....5.......5...",b:"R.5.R.5.R.5.R.5.",with:{organ:true,lead:'trumpet'}},
+"West Coast ballad (Crazy Love feel)":{kit:"soft",bpm:83,lay:13,k:["9.....5.8.......","9.....5.8.....5."],s:"....8.......8...",h:["7354635473546354","735463547354635."],o:["","...............4"],b:["R.....R.R.....5.","R.....R.5...6.5."],with:{pad:true}},
+"Slow reggae (No Woman, No Cry feel)":{kit:"motown",bpm:78,swing:0.25,lay:14,k:["........9.......","........9.....4."],r:"........9.......",h:["8.6.9.6.8.6.9.6.","8.6.9.6.8.6.9..."],o:["","..............4."],b:["R.....R.5...3...","R.....3.5...6.5."],with:{organ:true}},
+"Jazz swing (Summer Wind feel)":{kit:"motown",bpm:88,swing:1,lay:4,k:"4...4...4...4...",s:["..............2.","......2.......3."],d:["8...9.6.8...9.6.","8...9.6.8.5.9.6."],p:"....9.......9...",b:["R...3...5...6...","R...5...6...5...","R...3...5...3..."],with:{lead:'trumpet'}},
+"Chugging rock groove (Long Train Runnin' feel)":{kit:"rock",bpm:118,lay:1,k:["9.....7.9.7.....","9.....7.9.7...5."],s:["....9.......9...","....9..2....9..2"],h:["8475847584758475","84758475847584.."],o:["","..............6."],c:["......6.......67","......6....5.67."],b:["R.R..R8.R.R..78.","R.R..R8.R.R.7.8."]},
+"Spacey funk (Fly Like an Eagle feel)":{kit:"soft",bpm:100,sw16:0.1,lay:12,k:["9.....6...8.....","9..4..6...8....3"],s:["....8.......8...","....8..2....8..2"],h:["7354735473547354","735473547354735."],o:["","...............5"],b:["R.....R.7.8.....","R..x..R.7.8...7."],with:{organ:true}}
 };
 for(const p of Object.values(P)){for(const r of 'ksrhopdtqvwczlb')p[r]=[].concat(p[r]||'');p.n=p.k[0].length;}
 // Fills, lined up with the end of the bar. T tom, F floor tom.
@@ -1975,10 +1982,25 @@ function lcd(node,name){
 }
 lcd($('note'),'--');
 const styleParts=n=>{const m=/^(.*?)(?: \((.*?)(?: feel)?\))?$/.exec(n);return [m[1],m[2]||''];};
-// the style page, in groups
-const GROUPS=['Country','Rock and folk rock','Soul and pop','Latin'];
-const groupOf=n=>{const a=styleParts(n)[0];return /latin|samba|bossa|cha-cha/i.test(a)?'Latin':/soul|motown|funk|yacht|pop|disco/i.test(a)?'Soul and pop':/country|outlaw|honky|western/i.test(a)?'Country':'Rock and folk rock';};
-$('pgStyle').append(...GROUPS.flatMap(g=>[el('h2',{textContent:g}),...Object.keys(P).filter(n=>groupOf(n)===g).map(n=>{const [a,b]=styleParts(n),x=el('button',{className:'item',onclick:()=>{$('feel').value=n;$('feel').onchange();show('play');}},a,el('small',{textContent:b}));x.dataset.style=n;return x;})]));
+// the style page and the Band sound page, by genre. Songs remember a style by its full name in P, so move names around here and leave P alone
+// (the first style in P is what a new song starts on).
+const GENRES={
+'Country':["Outlaw thump","Country funk","Country two-step","90s country","Country shuffle","Honky-tonk shuffle, slow","Western swing","Country train beat","Country waltz"],
+'Southern rock and blues':["Southern rock lope","Southern rock drive","Swampy Americana","Laid-back blues rock","Rock shuffle","Blues groove"],
+'Soft rock and folk rock':["West Coast ballad","70s soft rock","Folk rock, easy","Acoustic with congas","Steady 70s pop","Yacht groove"],
+'Classic rock':["Classic rock","Chugging rock groove","Heartland rock","West Coast drive","Slow rock ballad","Slow rock waltz"],
+'Soul, funk and disco':["Motown","Memphis soul","Smooth soul ballad","Slow soul in 6/8","70s funk","Spacey funk","Disco rock"],
+'Jazz, reggae and Latin':["Jazz swing","Slow reggae","Latin rock, laid back","Latin rock, driving","Bossa nova","Samba rock","Cha-cha"]};
+const byGenre=Object.entries(GENRES).map(([g,l])=>[g,l.map(a=>Object.keys(P).find(n=>styleParts(n)[0]===a))]);
+// Picking a style that comes with instruments switches them on. Picking another one puts back what you had, unless you changed it since.
+let worn=null;
+const knobAt=k=>$(k).type==='checkbox'?$(k).checked:$(k).value,knobTo=(k,v)=>apply({[k]:v});
+function undress(who,get=knobAt,put=knobTo){if(worn&&worn.who===who)for(const k in worn.set)if(get(k)===worn.set[k])put(k,worn.had[k]);worn=null;}
+function dress(who,was,now,get=knobAt,put=knobTo){
+  if(was===now)return;undress(who,get,put);const set=P[now].with;if(!set)return;
+  worn={who,set,had:{}};for(const k in set){worn.had[k]=get(k);put(k,set[k]);}
+}
+$('pgStyle').append(...byGenre.flatMap(([g,l])=>[el('h2',{textContent:g}),...l.map(n=>{const [a,b]=styleParts(n),x=el('button',{className:'item',onclick:()=>{const was=$('feel').value;$('feel').value=n;$('feel').onchange();dress(song.id,was,n);show('play');}},a,el('small',{textContent:b}));x.dataset.style=n;return x;})]));
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.page));
 document.querySelectorAll('#appTabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab));$('setOn').onclick=()=>$('on').onclick();
 $('styleBtn').onclick=()=>show('style');$('sounds').onclick=()=>show('sounds');$('close').onclick=()=>show('setup');$('teach').onclick=openLesson;$('tBack').onclick=()=>show('setup');
