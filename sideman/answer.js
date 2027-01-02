@@ -29,6 +29,9 @@ const PLAYERS={
   wurli:{low:57,high:76,mid:67,beat:[[0,3],[0],[0,2],[0,3]],quick:[[0,3],[0,1,3]],six:[[0,4],[0,2,4],[0]],pair:0.6,slip:0.3,end:2,full:true},
   bells:{low:67,high:88,mid:77,beat:[[0],[0,2],[0]],quick:[[0,2],[0]],six:[[0],[0,4],[0,2,4]],pair:0.45,slip:0,end:3},
   sax:{low:57,high:81,mid:71,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:0,end:3.5},
+  moog:{low:57,high:81,mid:70,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:0,end:3.5},combo:{low:60,high:84,mid:73,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:0,end:3.5},
+  rhodes:{low:60,high:81,mid:70,beat:[[0,3],[0,2],[0],[2]],quick:[[0,1,3],[0,3],[0,2,3]],six:[[0,4],[0,2,4],[0]],pair:0.45,slip:0.2,end:3,full:true},
+  epiano:{low:59,high:81,mid:69,beat:[[0,2],[0,3],[0,2,3],[0]],quick:[[0,1,3],[0,2,3],[0,3]],six:[[0,4],[0,2,4],[0,2]],pair:0.6,slip:0.5,end:2.5,full:true},
   // roll here is a tremolo: the last note is kept alive with quick strokes
   mandolin:{low:62,high:86,mid:74,beat:[[0,2],[0,2],[0,1,2],[0,2,3]],quick:[[0,1,2,3],[0,1,2],[0,2,3]],six:[[0,2,4],[0,2,4],[0,2,3,4]],pair:0.4,slip:0.45,end:3,trem:0.7},
   trumpet:{low:62,high:81,mid:71,beat:[[0,2]],quick:[[0,2]],six:[[0,2,4]],pair:1,end:3},
@@ -38,7 +41,7 @@ const PLAYERS={
 // beat (16ths in a beat), sec (length of a 16th in seconds), last (the note the phrase before ended on), rhythm (repeat this one), rnd.
 // Gives {notes:[{i,n,m,v,main,slide,pair,crush,blue,gliss,roll}],rhythm}: slide is how many half steps the note bends up from, pair a second note under it.
 function phrase(o){
-  if(o.kind==='sax'||o.kind==='trumpet'){const got=blow(o);if(got)return got;}
+  if(['sax','trumpet','moog','combo'].includes(o.kind)){const got=blow(o);if(got)return got;}
   if(o.kind==='honky'&&o.beat===4){const got=barrel(o);if(got)return got;}
   const P=PLAYERS[o.kind]||PLAYERS.piano,rnd=o.rnd||Math.random,pick=a=>a[Math.floor(rnd()*a.length)],n=o.chords.length,beat=o.beat;
   const chordAt=i=>i<n?o.chords[i]:o.next,quick=o.sec>0.1;
