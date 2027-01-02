@@ -416,7 +416,8 @@ const P={
 "Slow reggae (No Woman, No Cry feel)":{kit:"motown",bpm:78,swing:0.25,lay:14,k:["........9.......","........9.....4."],r:"........9.......",h:["8.6.9.6.8.6.9.6.","8.6.9.6.8.6.9..."],o:["","..............4."],b:["R.....R.5...3...","R.....3.5...6.5."],with:{organ:true}},
 "Jazz swing (Summer Wind feel)":{kit:"motown",bpm:88,swing:1,lay:4,k:"4...4...4...4...",s:["..............2.","......2.......3."],d:["8...9.6.8...9.6.","8...9.6.8.5.9.6."],p:"....9.......9...",b:["R...3...5...6...","R...5...6...5...","R...3...5...3..."],with:{lead:'trumpet'}},
 "Chugging rock groove (Long Train Runnin' feel)":{kit:"rock",bpm:118,lay:1,k:["9.....7.9.7.....","9.....7.9.7...5."],s:["....9.......9...","....9..2....9..2"],h:["8475847584758475","84758475847584.."],o:["","..............6."],c:["......6.......67","......6....5.67."],b:["R.R..R8.R.R..78.","R.R..R8.R.R.7.8."]},
-"Spacey funk (Fly Like an Eagle feel)":{kit:"soft",bpm:100,sw16:0.1,lay:12,k:["9.....6...8.....","9..4..6...8....3"],s:["....8.......8...","....8..2....8..2"],h:["7354735473547354","735473547354735."],o:["","...............5"],b:["R.....R.7.8.....","R..x..R.7.8...7."],with:{organ:true}}
+"Spacey funk (Fly Like an Eagle feel)":{kit:"soft",bpm:100,sw16:0.1,lay:12,k:["9.....6...8.....","9..4..6...8....3"],s:["....8.......8...","....8..2....8..2"],h:["7354735473547354","735473547354735."],o:["","...............5"],b:["R.....R.7.8.....","R..x..R.7.8...7."],with:{organ:true}},
+"Bouncy bluegrass (Amie feel)":{kit:"train",bpm:89,sw16:0.14,lay:0,k:["9...5...8...5...","9...5...8...5.4."],s:["2.6.7.632.6.7.63","2.6.7.632.6.7.65"],t:"....5.......5...",b:["R...5...R...5...","R...5...R...5.6."]}
 };
 for(const p of Object.values(P)){for(const r of 'ksrhopdtqvwczlb')p[r]=[].concat(p[r]||'');p.n=p.k[0].length;}
 // Fills, lined up with the end of the bar. T tom, F floor tom.
@@ -1985,7 +1986,7 @@ const styleParts=n=>{const m=/^(.*?)(?: \((.*?)(?: feel)?\))?$/.exec(n);return [
 // the style page and the Band sound page, by genre. Songs remember a style by its full name in P, so move names around here and leave P alone
 // (the first style in P is what a new song starts on).
 const GENRES={
-'Country':["Outlaw thump","Country funk","Country two-step","90s country","Country shuffle","Honky-tonk shuffle, slow","Western swing","Country train beat","Country waltz"],
+'Country':["Outlaw thump","Country funk","Country two-step","90s country","Country shuffle","Honky-tonk shuffle, slow","Western swing","Bouncy bluegrass","Country train beat","Country waltz"],
 'Southern rock and blues':["Southern rock lope","Southern rock drive","Swampy Americana","Laid-back blues rock","Rock shuffle","Blues groove"],
 'Soft rock and folk rock':["West Coast ballad","70s soft rock","Folk rock, easy","Acoustic with congas","Steady 70s pop","Yacht groove"],
 'Classic rock':["Classic rock","Chugging rock groove","Heartland rock","West Coast drive","Slow rock ballad","Slow rock waltz"],
