@@ -24,7 +24,7 @@ const TAUGHT=['walk','step','chroma','fifth','down','busy','low','octave','ghost
 function familyOf(style){
   if(/shuffle|western swing|jazz swing|laid-back blues/i.test(style))return 'shuffle';
   if(/country funk/i.test(style))return 'funky';
-  if(/outlaw|country/i.test(style))return 'country';
+  if(/outlaw|country|bluegrass/i.test(style))return 'country';
   if(/bossa|latin|samba|cha-cha/i.test(style))return 'latin';
   if(/yacht|disco|memphis|motown|funk|smooth soul|blues groove|chugging/i.test(style))return 'soul';
   if(/heartland|classic|southern rock drive/i.test(style))return 'rock';
